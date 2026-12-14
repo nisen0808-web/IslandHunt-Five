@@ -37,7 +37,7 @@ function sim(){
   if(b0>=0&&(fullKit||b0<=area)){s.gear.bag=[0,1,2,3].map(k=>b0*4+k);s.gear.worn=[...s.gear.bag]}
   const trait=area>0||fullKit?(fullKit?0:area-1):5;
   s.config={form:build.form,trait,vow:build.vow};
-  s.day=day;s.area=area;s.beasts[area]=enemy(area,day);
+  s.day=day;s.area=area;s.kills=area;s.beasts[area]=enemy(area,day,-1,area);
   for(const m of s.packs[area]){m.hp=0;m.state='dead';m.deadTime=9}
   const boss=s.beasts[area];boss.hp=boss.max=Math.round(boss.max*HPX);
   p.x=boss.x-520;p.z=boss.z;p.ki=maxKi(s);p.hp=HEROHP;s.showPanel=0;s.notice=0;
@@ -49,7 +49,10 @@ function sim(){
    if(boss.state==='tell'){
     const id=boss.turn+'/'+(boss.echo?1:0)+'/'+boss.full;
     if(planFor!==id){planFor=id;const r=rand();plan=r<skill.miss?null:r<skill.miss+skill.perfect?.2:.36+rand()*.1}
-    if(plan!==null&&boss.timer<=plan&&p.cd<=0&&p.state!=='dash'&&g.danger(boss,.13)){
+    const ground=boss.move==='slam'||boss.move==='frost'||boss.move==='eruption';
+    if(plan!==null&&ground&&plan>.3){
+     if(boss.timer<=.3&&p.air<=0&&p.stun<=0){g.press('KeyI',keys);plan=null}
+    }else if(plan!==null&&boss.timer<=plan&&p.cd<=0&&p.state!=='dash'&&g.danger(boss,.13)){
      const before=s.dodges;g.press('Space',keys);if(s.dodges>before)perfects++;plan=null
     }
    }
@@ -59,7 +62,7 @@ function sim(){
     if(p.hp<70&&p.bread>0&&s.spend<=0)g.press('KeyF',keys);
     const inL=dist<900;
     if(p.sp>=100&&dist<900)g.press('KeyQ',keys);
-    else if(p.skillCD<=0&&inL&&(build.vow!==1||p.counter>0)&&(build.vow!==2||p.hp>60)&&p.ki>=[30,0,12][build.vow])g.press('KeyL',keys);
+    else if(p.skillCD<=0&&inL&&(build.vow!==1||p.counter>0)&&(build.vow!==2||p.hp>60)&&p.ki>=Gear.cost(s,build.vow)+(build.vow?0:18))g.press('KeyL',keys);
     else if(dist<230+d.r){
      // 逆鳞正面、对方架「坚」、破防时用蓄力；其余用连击回气
      const wantK=p.ki>=18&&(boss.guard>0||boss.state==='break'||boss.i===4&&boss.weak<=0&&p.ki>40);

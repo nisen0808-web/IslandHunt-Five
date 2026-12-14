@@ -1434,7 +1434,7 @@ const color=['#79ebff','#ff93ca','#a3cfff','#c399ff','#ff844d','#ffe188'];
 const forms=['强化系','放出系','变化系','操作系','具现化系','特质系'],formNames=['碎山拳','贯星波','瞬身袭','缚心链','冰棘阵','影噬'];
 const ultNames=['陨星崩拳','天穹裂光','雷影千闪','千锁莲华','万象冰葬','黑曜蚀日'];
 const natures=['雷缚','汲生','凝霜','蚀影','余烬','无相'],vows=['自由','见切','献血'];
-const talentNames=['气海','回流','坚','练','瞬步','沸腾'],talentDesc=['气上限 +20','每秒回气 +2.6','受到伤害 −10%','技能伤害 +12%','闪避冷却 −15%','爆发积累 +25%'];
+const talentNames=['气海','回流','坚','练','瞬步','沸腾'],talentDesc=['气上限 +20','每秒回气 +1.6','受到伤害 −10%','技能伤害 +12%','闪避冷却 −15%','爆发积累 +25%'];
 // Gear IDs are stable across seasons. Each row is a hunting ground, each column a slot.
 const Gear=(()=>{
  const slots=['护手','猎装','猎靴','吊坠'];
@@ -1442,13 +1442,13 @@ const Gear=(()=>{
  {name:'雷潮',color:'#63e8ff',two:'普通连击每击额外回复 4 气',four:'三连踢引雷，额外伤害并定身'},
  {name:'苔牙',color:'#a8ea83',two:'击倒敌人恢复 12 生命',four:'成功格挡回复 18 生命和 24 气'},
  {name:'霜角',color:'#9acdff',two:'所有攻击削韧提高 20%',four:'破防时延长破防 1 秒并冻结'},
- {name:'月影',color:'#df9dff',two:'极限闪避额外获得 18 爆发',four:'极限闪避刷新念技能冷却'},
+ {name:'月影',color:'#df9dff',two:'极限闪避额外获得 18 爆发',four:'极限闪避额外回复 40 气'},
  {name:'焰冠',color:'#ff9061',two:'对首领的伤害提高 12%',four:'蓄力重拳命中后灼烧 5 秒'}
  ];
  const desc=['连击伤害 +12%','受到伤害 −8%','移动速度 +9%','爆发积累 +15%',
   '重拳伤害 +16%','受到伤害 −12%','饱食消耗 −32%','干粮额外回复 23 生命',
   '削韧 +20%','护体持续时间 +2 秒','闪避冷却 −12%','气上限 +20',
-  '背击伤害 +22%','护体冷却 −2 秒','闪避无敌 +0.08 秒','念技能冷却 −15%',
+  '背击伤害 +22%','护体冷却 −2 秒','闪避无敌 +0.08 秒','念技能耗气 −15%',
   '重拳伤害 +22%','半血以下受到伤害 −23%','移动速度 +13%','必杀伤害 +20%'];
  const items=desc.map((d,id)=>{
   const area=id>>2,slot=id%4;
@@ -1478,7 +1478,8 @@ const Gear=(()=>{
  const has=(s,id)=>s.gear?.worn[id%4]===id;
  const count=(s,a)=>s.gear?.worn.reduce((v,n)=>v+ +(n>=0&&(n>>2)===a),0)||0;
  const set=(s,a,n=2)=>count(s,a)>=n;
- const cooldown=(s,vow)=>(vow===1?2.35:3.6)*(has(s,15)?.85:1);
+ const cooldown=()=>.55;
+ const cost=(s,vow)=>Math.round([30,0,30][vow]*(has(s,15)?.85:1));
  const dash=(s,perfect)=>(perfect?.403:.84)*(1-.15*s.talents[4])*(has(s,10)?.88:1);
  const ward=s=>has(s,13)?7:9;
  function icon(id,x,y,size){
@@ -1488,7 +1489,7 @@ const Gear=(()=>{
   const dx=right-left,dy=bottom-top,z=size/Math.max(dx,dy);
   c.drawImage(art,left*scale,top*scale,dx*scale,dy*scale,x-dx*z/2,y-dy*z/2,dx*z,dy*z)
  }
- return {slots,sets,items,icon,empty,acquire,restore,has,count,set,cooldown,dash,ward}
+ return {slots,sets,items,icon,empty,acquire,restore,has,count,set,cooldown,cost,dash,ward}
 })();
 const maxKi=s=>(100+20*s.talents[0]+(Gear.has(s,11)?20:0))*(s.mirror?.5:1);
 const EDGE=4200,HEROHP=165;
@@ -1512,12 +1513,17 @@ double:['二连斩',.72,.18,.64,280,65,.79],flame:['灼息',1.31,.48,1.04,775,58
 shade:['双影扑',.91,.30,1.17,580,54,.87],frost:['霜瀑',1.09,.34,1.24,155,64,1.06],
 eruption:['熔岩涌',1.21,.38,1.55,185,78,1.24]
 };
-function enemy(i,day,slot=-1){
-const d=defs[i],hp=Math.round(d.max*(1+.50*(day-1)));
+// 强度曲线：第几个打，就用第几档。[首领, 小兽] × [生命, 伤害, 韧性]
+const tiers=[
+ {max:[1300,2200,3100,4000,5000],dmg:[21,23,25,27,30],poise:[105,125,150,176,230]},
+ {max:[62,94,108,125,151],dmg:[9,11,11,12,14],poise:[39,48,45,54,62]}
+],SEASON=.2;
+function enemy(i,day,slot=-1,rank=0){
+const d=defs[i],tier=tiers[i>=5?1:0],r=Math.max(0,Math.min(4,rank|0)),poise=tier.poise[r],hp=Math.round(tier.max[r]*(1+SEASON*(day-1)));
 let minor=i>=5,home=minor?[1050,1480,2020,3650][slot]:3100,hz=minor?[28,-53,58,-31][slot]:[7,-21,0,8,0][i];
-return {x:home,z:hz,home,hz,slot,minor,vx:0,face:-1,i,hp,max:hp,shield:Math.round(d.poise*(1+.32*(day-1))),armor:Math.round(d.poise*(1+.32*(day-1))),phase2:false,angry:false,state:'idle',timer:minor?.42:.86,move:'',turn:0,flash:0,run:0,age:0,scorch:0,poison:0,root:0,mark:0,deadTime:0,history:[],weak:0,track:0,guard:0,pulse:0,post:0}
+return {x:home,z:hz,home,hz,slot,minor,vx:0,face:-1,i,hp,max:hp,rank:r,dmg:tier.dmg[r],shield:Math.round(poise*(1+.32*(day-1))),armor:Math.round(poise*(1+.32*(day-1))),phase2:false,angry:false,state:'idle',timer:minor?.42:.86,move:'',turn:0,flash:0,run:0,age:0,scorch:0,poison:0,root:0,mark:0,deadTime:0,history:[],weak:0,track:0,guard:0,pulse:0,post:0}
 }
-const newPack=(area,day)=>[0,1,2,3].map(k=>enemy(5+area,day,k));
+const newPack=(area,day,rank=0)=>[0,1,2,3].map(k=>enemy(5+area,day,k,rank));
 function resources(day){
 return [
 [[5,230,29],[0,492,-71],[3,765,-30],[1,1775,72],[4,2490,-20],[6,2140,-102],[2,3920,38]],
@@ -1551,14 +1557,20 @@ function refund(){
  if(s.mode!=='talent')return;
  s.points+=s.talents.reduce((a,b)=>a+b,0);s.talents.fill(0);p.ki=Math.min(maxKi(s),p.ki);emit('save');audio('click')
 }
-function renew(){
- let i=s.area;
- if(s.beasts[i].hp>0)s.beasts[i]=enemy(i,s.day);
- s.packs[i]=s.packs[i].map((b,k)=>b.hp>0?enemy(i+5,s.day,k):b)
+const rank=()=>Math.min(4,s.kills);
+function renew(i=s.area){
+ if(s.beasts[i].hp>0)s.beasts[i]=enemy(i,s.day,-1,rank());
+ s.packs[i]=s.packs[i].map((b,k)=>b.hp>0?enemy(i+5,s.day,k,rank()):b)
 }
 const emit=(type,...a)=>{if(type==='release'){p.pending='';p.window=0}sink(type,...a)},audio=name=>emit('sound',name),fx=(type,x,z,height,dir=1,col=color[5],size=1)=>emit('fx',type,x,z,height,dir,col,size);
 const num=(text,x,z,h,c,large=false)=>emit('label',String(text),x,z,h,c,large);
 const notify=(msg,len=2.6)=>{s.hint=msg;s.notice=len};
+// 首领连续被定身时，每次时长递减 25%，最低剩 25%；6 秒不被定身恢复一层
+function bind(b,t){
+ if(b.minor){b.root=Math.max(b.root,t);return}
+ const k=Math.max(.25,1-.25*(b.tough||0));
+ b.root=Math.max(b.root,t*k);b.tough=(b.tough||0)+1;b.toughT=6
+}
 function effect(a,n,co=color[5],size=1,h=100){fx(n,a.x,a.z,h,a.face,co,size)}
 function seen(id){
  const idx=s.gear.fresh.indexOf(id);
@@ -1586,7 +1598,7 @@ function award(){
  const add=Math.min(15,HEROHP-p.hp);p.hp+=add;if(add>0)num('修行圆满　生命 +'+Math.round(add),p.x,p.z,241,'#a6ffba');return false
 }
 function learn(i){
-const got=p.bread<6;s.learned[i]=true;Gear.acquire(s,i*4+3);s.kills++;award();s.score+=(i+1)*450*s.day;
+const got=p.bread<6;s.learned[i]=true;Gear.acquire(s,i*4+3);s.kills++;for(let a=0;a<5;a++)if(a!==s.area)renew(a);award();s.score+=(i+1)*450*s.day;
 p.bread=Math.min(6,p.bread+1);p.ki=maxKi(s);gainSP(18);
 s.log.push({i,day:s.day,at:Math.round(s.elapsed)});s.showPanel=1.14;s.lastDrop=i;
 if(s.config.trait===5)s.config.trait=i;
@@ -1612,7 +1624,7 @@ learn(b.i)
 function scoreHit(base,breakDM,kind,dir=p.face,extra=false,b=monster()){
 const d=defs[b.i];if(b.hp<=0)return;
 const crit=b.state==='break'||b.weak>0,heavy=kind!=='J';
-let scale=(crit?1.48:1)*(1+.115*s.learned.slice(0,5).filter(Boolean).length)*(p.food<10?.82:1);
+let scale=(crit?1.48:1);
 if(kind==='J'&&Gear.has(s,0))scale*=1.12;
 if(kind==='K')scale*=Gear.has(s,16)?1.22:Gear.has(s,4)?1.16:1;
 if(kind==='Q'&&Gear.has(s,19))scale*=1.2;
@@ -1621,7 +1633,7 @@ if(!b.minor&&Gear.set(s,4))scale*=1.12;
 if(kind==='L'||kind==='Q')scale*=1+s.talents[3]*.12;
 if(kind==='J'&&b.guard>0){b.guard=2.62;audio('parry');effect(b,'guard','#c2e9ff',.55);return}
 if(Gear.set(s,0,4)&&kind==='J'&&p.combo===2&&!p.dive){
- scale*=1.65;b.root=Math.max(b.root,.5);fx('lightning',b.x,b.z,96,dir,'#71e9ff',1.15);audio('bolt')
+ scale*=1.65;bind(b,.5);fx('lightning',b.x,b.z,96,dir,'#71e9ff',1.15);audio('bolt')
 }
 if(Gear.set(s,4,4)&&kind==='K'&&p.hold>=.94){b.scorch=5.05;b.poison=.36;fx('burst',b.x,b.z,96,dir,'#ff774a',1.05)}
 const armored=b.i===4&&!crit&&b.face*(p.x-b.x)>=0;
@@ -1638,7 +1650,7 @@ b.guard=2.88;b.history=[];num('坚　·　改用蓄力',b.x,b.z,294,'#fed8ae');a
 if(b.state!=='break'){
 b.shield-=breakDM*(1+(Gear.set(s,2)?.2:0)+(Gear.has(s,8)?.2:0))*(b.guard>0?.11:1);
 if(b.shield<=0){
-b.state='break';b.timer=b.i===4?1.72:2.35;b.weak=b.timer;b.guard=0;b.root=0;b.mark=0;if(Gear.set(s,2,4)){b.root=1;b.weak+=1;fx('smash',b.x,b.z,0,dir,'#96edff',.98)}
+b.state='break';b.timer=b.i===4?1.72:2.35;b.weak=b.timer;b.guard=0;b.root=0;b.mark=0;if(Gear.set(s,2,4)){bind(b,1);b.weak+=1;fx('smash',b.x,b.z,0,dir,'#96edff',.98)}
 audio('smash');s.slow=.24;effect(b,'crack',color[5],1.3,4);num('破 防',b.x,b.z,290,color[5],true)
 }
 }
@@ -1672,11 +1684,11 @@ if(!alive()){notify('这里已经安全了');return}
 if(!s.learned[c.trait]||!forms[c.form]||!vows[c.vow]){notify('无法使用尚未领悟的能力');return}
 if(p.skillCD>0){notify('「发」冷却中',.68);return}
 if(c.vow===1&&p.counter<=0){notify('见切制约　·　极限闪避后 4 秒内才能发动',1.38);return}
-if(c.vow===2&&p.hp<=18){notify('献血需要保留至少 19 点生命',1.1);return}
-let cost=[30,0,12][c.vow];
+if(c.vow===2&&p.hp<=24){notify('献血需要保留至少 25 点生命',1.1);return}
+let cost=Gear.cost(s,c.vow);
 if(p.ki<cost){notify('气不足　·　用连击回气',1);return}
 if(!near(reach[c.form],depth[c.form],false)){notify('超出射程　·　稍微靠近，或对准纵深',1.2);return}
-aim();p.ki-=cost;if(c.vow===2)p.hp-=18;
+aim();p.ki-=cost;if(c.vow===2)p.hp-=24;
 p.spell={...c,target:b};p.skillCD=Gear.cooldown(s,c.vow);p.state='skill';p.stateTime=0;p.hit=0;p.inv=.34;
 if(c.vow===1)p.counter=0;
 p.stun=0;audio('charge');effect(p,'charge',color[c.trait],1.13);
@@ -1686,7 +1698,7 @@ function cast(){
  const c=p.spell,b=c.target.hp>0?c.target:monster(),d=defs[b.i],r=p.face;
  if(b.hp<=0)return;
  if(abs(b.x-p.x)>reach[c.form]+d.r+104||abs(b.z-p.z)>depth[c.form]+42){notify('目标离开了攻击范围',1);return}
- const form=c.form,co=c.trait===5?['#ffbe61','#73efff','#a59aff','#ffc853','#79ecff','#e59cff'][form]:color[c.trait],mul=[1,2.24,1.69][c.vow];
+ const form=c.form,co=c.trait===5?['#ffbe61','#73efff','#a59aff','#ffc853','#79ecff','#e59cff'][form]:color[c.trait],mul=[1,3,1.45][c.vow];
  let x=p.x,z=p.z,tx=b.x,tz=b.z,dx=b.x-p.x;
  const targets=[b,...foes().filter(v=>v!==b&&v.hp>0&&(
  form===1?(v.x-x)*r>=0&&abs(v.x-x)<1110&&abs(v.z-z)<108:
@@ -1717,13 +1729,15 @@ function cast(){
  for(let v of targets){
   if(form===3){
    v.x=clampX(mix(v.x,x+r*(defs[v.i].r+60),v.minor?1:.78));v.z=mix(v.z,z,.87);
-   if(v.state!=='break'){v.state='idle';v.timer=.25;v.root=v.i===4?.52:1.34;v.vx=0}
+   if(v.state!=='break'){v.state='idle';v.timer=.25;bind(v,v.i===4?.52:1.34);v.vx=0}
   }
   if(form===4&&v.minor)v.root=1.12;
-  if(c.trait===0){v.root=Math.max(v.root,v.i===4?.53:1.28);fx('lightning',v.x,v.z,96,r,co,1.22)}
+  if(c.trait===0){bind(v,v.i===4?.53:1.28);fx('lightning',v.x,v.z,96,r,co,1.22)}
   if(c.trait===3)v.weak=Math.max(v.weak,2.3);
   if(c.trait===4){v.scorch=5.05;v.poison=.39}
-  scoreHit(dmg*(v===b?1:.83),([87,39,47,54,66,38][form]+(c.trait===2?49:0))*mul,'L',r,v!==b,v)
+  const edge=c.trait<5&&v.i===(c.trait+1)%5;
+  if(edge&&v===b)num('克 制',v.x,v.z,330,color[c.trait]);
+  scoreHit(dmg*(v===b?1:.83)*(edge?1.15:1),([87,39,47,54,66,38][form]+(c.trait===2?49:0))*mul*(edge?1.5:1),'L',r,v!==b,v)
  }
 }
 function ultimate(){
@@ -1753,7 +1767,7 @@ let b=foes().find(v=>v.hp>0&&v.state==='tell'&&!v.evaded&&v.root<=0&&v.timer<=.2
 const perfect=alive()&&b.state==='tell'&&!b.evaded&&b.root<=0&&b.timer<=.278&&danger(b,.13);
 if(!dz&&!dx)dx=p.face;
 if(perfect){
-b.evaded=true;p.counter=4.04;p.perfect=.53;p.ki=cap(p.ki+24,0,maxKi(s));gainSP(Gear.set(s,3)?42:24);if(Gear.set(s,3,4))p.skillCD=0;
+b.evaded=true;p.counter=4.04;p.perfect=.53;p.ki=cap(p.ki+24,0,maxKi(s));gainSP(Gear.set(s,3)?42:24);if(Gear.set(s,3,4))p.ki=cap(p.ki+40,0,maxKi(s));
 b.weak=1.84;s.slow=.53;s.dodges++;effect(p,'parry','#7efffc',1.28);audio('parry');
 num('极 限 闪 避',p.x,p.z,242,'#88fff5',true)
 }
@@ -1779,7 +1793,7 @@ if(!p.bread){notify('没干粮了，找果丛或猎取魔兽');return}
 if(p.hp>=HEROHP&&p.food>95){notify('还不饿，不必消耗干粮',1);return}
 if(p.stun>0||s.spend>0){notify('喘口气再吃',.64);return}
 p.bread--;s.spend=4;p.hp=cap(p.hp+(Gear.has(s,7)?72:49),0,HEROHP);p.food=cap(p.food+40,0,100);audio('heal');effect(p,'heal','#abff97',1);
-notify('吃下干粮　恢复生命与饱食度',1.33)
+notify('吃下干粮　恢复生命　·　饱腹时回气更快',1.33)
 }
 const objects=()=>s.cave?s.gate:s.items[s.area];
 function available(){
@@ -1841,7 +1855,8 @@ function travel(dir){
 if(s.cave){changePath(false,dir>0?1:0);return}
 const retreat=foes().some(b=>b.hp>0&&b.hp<b.max);s.echo=0;s.rune=null;
 renew();s.area=(s.area+dir+5)%5;p.x=dir>0?98:EDGE-98;p.inv=.6;p.face=dir;p.state='idle';p.pending='';p.dx=p.dz=p.vy=p.air=0;
-s.transition=.55;s.streak=0;emit('change');notify(zoneNames[s.area]+'　·　'+(retreat?'撤退后，原猎区魔兽已恢复':s.beasts[s.area].hp>0?'发现'+animals[s.area]+'的气息':'已狩猎'),2.3);
+s.transition=.55;s.streak=0;emit('change');const key=(s.area+4)%5,edge=s.beasts[s.area].hp>0&&s.learned[key];
+notify(zoneNames[s.area]+'　·　'+(retreat?'撤退后，原猎区魔兽已恢复':s.beasts[s.area].hp>0?'发现'+animals[s.area]+'的气息'+(edge?'　·　「'+natures[key]+'」兽印克制它':''):'已狩猎'),edge?3.2:2.3);
 emit('save')
 }
 function press(k,keys=new Set()){
@@ -1941,14 +1956,16 @@ if((m==='eruption'||m==='frost'))return b.spots.some(([x,z])=>abs(x-p.x)<a[4]+pa
 return dist*b.face>-38&&dist*b.face<a[4]+d.r+pad*200&&delta<deep
 }
 function damage(b){
-if(p.inv>0||b.evaded||b.mark||!danger(b))return;
-b.mark=1;if(p.state==='dash')return;
+const ground=b.move==='slam'||b.move==='frost'||b.move==='eruption',rolling=ground&&p.state==='dash';
+if(p.inv>0&&!rolling||b.evaded||b.mark||!danger(b))return;
+b.mark=1;if(p.state==='dash'&&!ground)return;
+if(rolling)notify('地面招躲不掉　·　跳起，或冲出范围',1.7);
 if(p.ward>0){
  p.ward=0;p.inv=.57;gainSP(16);if(Gear.set(s,1,4)){
  p.hp=Math.min(HEROHP,p.hp+18);p.ki=Math.min(maxKi(s),p.ki+24);effect(p,'heal','#baff8d',1)
-}audio('parry');effect(p,'parry','#93fffa',1.24);num('护体 · 格挡',p.x,p.z,218,'#affffa',true);return
+}b.weak=Math.max(b.weak,1.2);audio('parry');effect(p,'parry','#93fffa',1.24);num('护体 · 格挡',p.x,p.z,218,'#affffa',true);return
 }
-const a=moveData[b.move],d=defs[b.i],dmg=Math.round(d.dmg*(Gear.has(s,1)?.92:Gear.has(s,5)?.88:Gear.has(s,17)&&p.hp<HEROHP*.5?.77:1)*(1-.1*s.talents[2])*a[6]*(b.phase2?1.12:1)*(1+(s.day-1)*.08));
+const a=moveData[b.move],d=defs[b.i],dmg=Math.round((b.dmg||d.dmg)*(Gear.has(s,1)?.92:Gear.has(s,5)?.88:Gear.has(s,17)&&p.hp<HEROHP*.5?.77:1)*(1-.1*s.talents[2])*a[6]*(b.phase2?1.12:1)*(1+(s.day-1)*.08));
 p.hp=Math.max(0,p.hp-dmg);p.face=sgn(b.x-p.x);p.stun=.259;p.flash=.21;p.inv=.48;
 p.state='hurt';p.hold=0;p.chain=0;s.streak=0;
 if(b.i===1)p.ki=Math.max(0,p.ki-13);
@@ -1967,6 +1984,7 @@ const d=defs[b.i];b.age+=dt;
 if(b.hp<=0){b.deadTime+=dt;return}
 const dx=p.x-b.x,dz=p.z-b.z,dist=abs(dx),dir=sgn(dx);
 for(let k of ['guard','weak','flash'])b[k]=Math.max(0,b[k]-dt);
+if(b.toughT>0&&(b.toughT-=dt)<=0){b.tough=Math.max(0,b.tough-1);b.toughT=b.tough?6:0}
 if(b.scorch>0){b.scorch-=dt;b.poison-=dt;if(b.poison<=0){b.hp-=10;num(10,b.x,b.z,177,'#ff8c43');b.poison=.77;if(b.hp<=0){fall(b);return}}}
 if(b.i===4&&b.hp<=b.max*.5&&!b.phase2&&p.state!=='ultimate'){
 b.phase2=true;b.root=b.weak=0;b.shield=b.armor;b.guard=0;
@@ -2030,9 +2048,8 @@ for(const k of ['transition','flash','notice','spend'])s[k]=Math.max(0,s[k]-dt);
 if(s.showPanel>0&&p.state!=='ultimate'&&(s.showPanel-=dt)<=0){s.showPanel=0;s.mode='forge';s.firstSkill=false;emit('release');audio('learn');return}
 if(!s.showPanel){
 p.food=Math.max(0,p.food-dt*(Gear.has(s,6)?.68:1)*(p.speed>0?.61:.42)*(s.area===4?1.19:1));
-if(p.food<=0){p.hp=Math.max(0,p.hp-dt*1.8);if(p.hp<=0){die('体力耗尽');return}}
 }
-p.ki=cap(p.ki+dt*((p.food<12?2.1:5.2)+s.talents[1]*2.6),0,maxKi(s));
+p.ki=cap(p.ki+dt*(2.2+s.talents[1]*1.6)*(p.food>=60?1.6:1),0,maxKi(s));
 if(s.echo>0&&(s.echo-=dt)<=0&&alive()){
 fx('kick',s.echoX+s.echoDir*102,s.echoZ,117,s.echoDir,'#82ffea',1.22);
 if(abs(monster().x-s.echoX)<defs[monster().i].r+164&&abs(monster().z-s.echoZ)<93){scoreHit(43,37,'echo',s.echoDir);audio('kick')}
@@ -3255,8 +3272,8 @@ font('猎人',193,49,19);font(Math.ceil(p.hp)+'  /  '+HEROHP,420,49,19,ivory,'ri
 bar(183,69,250,18,p.hp/HEROHP,p.hp<42?'#ff4f39':'#69f7ba');
 
 bar(175,94,208,12,p.ki/maxKi(s),'#53bfff');font((s.mirror?'镜 ':'气 ')+Math.floor(p.ki)+'/'+maxKi(s),390,101,14,'#e8f7ff');
-font('饱食',166,123,15,ivory);bar(208,118,130,9,p.food/100,p.food<20?'#ff5e3c':gld,3);
-font(Math.ceil(p.food),346,123,15,p.food<20?'#ff6946':ivory,'left',700,numface);
+font(p.food>=60?'饱腹':'饱食',166,123,15,p.food>=60?gld:ivory);bar(208,118,130,9,p.food/100,p.food>=60?gld:'#8fa6bd',3);
+font(Math.ceil(p.food),346,123,15,ivory,'left',700,numface);
 if(p.ward>0)font('护体 '+p.ward.toFixed(1),390,123,15,'#a7ffe9');
 let n=s.area;
 if(!s.cave&&b.hp>0&&(b.angry||abs(b.x-p.x)<971)){
@@ -3290,7 +3307,7 @@ handles.push({x:40,y:798,w:193,h:63,fn:()=>input('KeyF')});
 const title=s.config.vow===0?'':vows[s.config.vow]+'  /  ';
 font(title+natures[s.config.trait]+' · '+formNames[s.config.form],252,820,24,color[s.config.trait],'left',800,kai);
 
-font(p.counter>0?'反击窗口  '+p.counter.toFixed(1)+' 秒':p.food<15?'饥饿　·　尽快进食':'本区小兽  '+s.packs[n].filter(m=>m.hp<=0).length+' / '+s.packs[n].length+'　　必杀  '+ultNames[s.config.form],253,852,16,ivory);
+font(p.counter>0?'反击窗口  '+p.counter.toFixed(1)+' 秒':p.food<15?'饿了　·　吃饱回气更快':'本区小兽  '+s.packs[n].filter(m=>m.hp<=0).length+' / '+s.packs[n].length+'　　必杀  '+ultNames[s.config.form],253,852,16,ivory);
 if(s.notice>0){
 let w=Math.max(282,22*s.hint.length+38);c.save();c.globalAlpha=cap(s.notice*3.7);
 slash(800-w*.5,718,w,43,'#071423d9');font(s.hint,800,741,19,ivory,'center',600);c.restore()
@@ -3380,7 +3397,7 @@ backdrop('念能力开发','系别决定技能与必杀。兽印来自猎区首�
 const data=[
 [forms,['短距突进，重击破防','远距直线念波','闪至敌人身后','拉近目标，短暂定身','召唤范围冰刺','汲取生命和气']],
 [natures,['使目标短暂定身','命中恢复生命','额外削减韧性','使目标更易受伤','持续灼烧','不附加兽印效果']],
-[vows,['消耗 30 气','极限闪避后 4 秒内免气耗','消耗 18 生命与 12 气']]
+[vows,['消耗 30 气','极限闪避后 4 秒内免费放一次','消耗 24 生命与 30 气']]
 ];
 for(let j=0;j<3;j++){
 const yy=219+j*145,labels=data[j][0],w=1430/labels.length;
@@ -3402,7 +3419,7 @@ glow(x,740,162,col,.22);Sakuga.aura(c,x,823,147,82,col,.69,wall,false);
 cel('hunter',[11,4,5,7,9,10][f.form],x-6,823,.545,1);
 font('L　'+natures[f.trait]+' · '+formNames[f.form],304,704,34,col,'left',900,kai);
 font('Q　'+ultNames[f.form],304,757,31,ivory,'left',900,kai);
-font(vows[f.vow]+'　 /　冷却 '+(Number(Gear.cooldown(S,f.vow).toFixed(2)))+' 秒　 /　威力 ×'+[1,2.24,1.69][f.vow].toFixed(2),658,708,20,ivory);
+font(vows[f.vow]+'　 /　耗气 '+Gear.cost(S,f.vow)+'　 /　威力 ×'+[1,3,1.45][f.vow].toFixed(2),658,708,20,ivory);
 font(['突进重击，击碎韧性','直线贯穿，波及后排','突入敌阵，连击路径上的敌人','锁住敌群，将小兽拉向中心','冰封大范围敌人','令目标易伤，恢复 37 生命并回满气'][f.form],658,757,18,'#d1e9ea');
 button(1128,696,377,69,'确定并装备','ENTER  ›',commitForge);
 font('点击选项或用方向键切换　　Esc 取消',304,818,18,'#e0eff4','left',500)
@@ -3475,10 +3492,10 @@ const rows=[
 ['K　蓄力','消耗 18 气，按住约 0.85 秒后松开。打空黄色韧性条可破防。'],
 ['空格  /  I','按方向闪避，I 跳起，空中按 J 下踢。预警变金时闪避可反击。'],
 ['N  /  L','用 N 搭配系别、兽印和制约，再按 L 发动技能。'],
-['U  /  R','U 分配天赋。按 R 消耗 24 气护体，可抵挡一次攻击。'],
+['U  /  R','U 分配天赋。按 R 消耗 24 气护体，挡下一击并打出弱点。'],
 ['G　装备','小兽掉落护手、猎装和猎靴。首领掉落吊坠，同套穿满 2 件或 4 件有加成。'],
 ['Q　必杀','连击和极限闪避积攒爆发。满 100 后，靠近敌人释放系别必杀。'],
-['E  /  F','按 E 拾取、休息或进入洞庭。按 F 消耗干粮，恢复生命与饱食。'],
+['E  /  F','按 E 拾取、休息或进入洞庭。按 F 吃干粮回生命，饱腹时回气更快。'],
 ['M / B / H / V','地图、声音、隐藏界面、全屏。跨区和猎获时自动记录进度。']
 ];
 for(let j=0;j<rows.length;j++){

@@ -115,8 +115,8 @@ font('猎人',193,49,19);font(Math.ceil(p.hp)+'  /  '+HEROHP,420,49,19,ivory,'ri
 bar(183,69,250,18,p.hp/HEROHP,p.hp<42?'#ff4f39':'#69f7ba');
 
 bar(175,94,208,12,p.ki/maxKi(s),'#53bfff');font((s.mirror?'镜 ':'气 ')+Math.floor(p.ki)+'/'+maxKi(s),390,101,14,'#e8f7ff');
-font('饱食',166,123,15,ivory);bar(208,118,130,9,p.food/100,p.food<20?'#ff5e3c':gld,3);
-font(Math.ceil(p.food),346,123,15,p.food<20?'#ff6946':ivory,'left',700,numface);
+font(p.food>=60?'饱腹':'饱食',166,123,15,p.food>=60?gld:ivory);bar(208,118,130,9,p.food/100,p.food>=60?gld:'#8fa6bd',3);
+font(Math.ceil(p.food),346,123,15,ivory,'left',700,numface);
 if(p.ward>0)font('护体 '+p.ward.toFixed(1),390,123,15,'#a7ffe9');
 let n=s.area;
 if(!s.cave&&b.hp>0&&(b.angry||abs(b.x-p.x)<971)){
@@ -150,7 +150,7 @@ handles.push({x:40,y:798,w:193,h:63,fn:()=>input('KeyF')});
 const title=s.config.vow===0?'':vows[s.config.vow]+'  /  ';
 font(title+natures[s.config.trait]+' · '+formNames[s.config.form],252,820,24,color[s.config.trait],'left',800,kai);
 
-font(p.counter>0?'反击窗口  '+p.counter.toFixed(1)+' 秒':p.food<15?'饥饿　·　尽快进食':'本区小兽  '+s.packs[n].filter(m=>m.hp<=0).length+' / '+s.packs[n].length+'　　必杀  '+ultNames[s.config.form],253,852,16,ivory);
+font(p.counter>0?'反击窗口  '+p.counter.toFixed(1)+' 秒':p.food<15?'饿了　·　吃饱回气更快':'本区小兽  '+s.packs[n].filter(m=>m.hp<=0).length+' / '+s.packs[n].length+'　　必杀  '+ultNames[s.config.form],253,852,16,ivory);
 if(s.notice>0){
 let w=Math.max(282,22*s.hint.length+38);c.save();c.globalAlpha=cap(s.notice*3.7);
 slash(800-w*.5,718,w,43,'#071423d9');font(s.hint,800,741,19,ivory,'center',600);c.restore()
@@ -240,7 +240,7 @@ backdrop('念能力开发','系别决定技能与必杀。兽印来自猎区首�
 const data=[
 [forms,['短距突进，重击破防','远距直线念波','闪至敌人身后','拉近目标，短暂定身','召唤范围冰刺','汲取生命和气']],
 [natures,['使目标短暂定身','命中恢复生命','额外削减韧性','使目标更易受伤','持续灼烧','不附加兽印效果']],
-[vows,['消耗 30 气','极限闪避后 4 秒内免气耗','消耗 18 生命与 12 气']]
+[vows,['消耗 30 气','极限闪避后 4 秒内免费放一次','消耗 24 生命与 30 气']]
 ];
 for(let j=0;j<3;j++){
 const yy=219+j*145,labels=data[j][0],w=1430/labels.length;
@@ -262,7 +262,7 @@ glow(x,740,162,col,.22);Sakuga.aura(c,x,823,147,82,col,.69,wall,false);
 cel('hunter',[11,4,5,7,9,10][f.form],x-6,823,.545,1);
 font('L　'+natures[f.trait]+' · '+formNames[f.form],304,704,34,col,'left',900,kai);
 font('Q　'+ultNames[f.form],304,757,31,ivory,'left',900,kai);
-font(vows[f.vow]+'　 /　冷却 '+(Number(Gear.cooldown(S,f.vow).toFixed(2)))+' 秒　 /　威力 ×'+[1,2.24,1.69][f.vow].toFixed(2),658,708,20,ivory);
+font(vows[f.vow]+'　 /　耗气 '+Gear.cost(S,f.vow)+'　 /　威力 ×'+[1,3,1.45][f.vow].toFixed(2),658,708,20,ivory);
 font(['突进重击，击碎韧性','直线贯穿，波及后排','突入敌阵，连击路径上的敌人','锁住敌群，将小兽拉向中心','冰封大范围敌人','令目标易伤，恢复 37 生命并回满气'][f.form],658,757,18,'#d1e9ea');
 button(1128,696,377,69,'确定并装备','ENTER  ›',commitForge);
 font('点击选项或用方向键切换　　Esc 取消',304,818,18,'#e0eff4','left',500)
@@ -335,10 +335,10 @@ const rows=[
 ['K　蓄力','消耗 18 气，按住约 0.85 秒后松开。打空黄色韧性条可破防。'],
 ['空格  /  I','按方向闪避，I 跳起，空中按 J 下踢。预警变金时闪避可反击。'],
 ['N  /  L','用 N 搭配系别、兽印和制约，再按 L 发动技能。'],
-['U  /  R','U 分配天赋。按 R 消耗 24 气护体，可抵挡一次攻击。'],
+['U  /  R','U 分配天赋。按 R 消耗 24 气护体，挡下一击并打出弱点。'],
 ['G　装备','小兽掉落护手、猎装和猎靴。首领掉落吊坠，同套穿满 2 件或 4 件有加成。'],
 ['Q　必杀','连击和极限闪避积攒爆发。满 100 后，靠近敌人释放系别必杀。'],
-['E  /  F','按 E 拾取、休息或进入洞庭。按 F 消耗干粮，恢复生命与饱食。'],
+['E  /  F','按 E 拾取、休息或进入洞庭。按 F 吃干粮回生命，饱腹时回气更快。'],
 ['M / B / H / V','地图、声音、隐藏界面、全屏。跨区和猎获时自动记录进度。']
 ];
 for(let j=0;j<rows.length;j++){
