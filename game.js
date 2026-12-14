@@ -192,7 +192,7 @@ if(Gear.has(s,12)&&b.face*(p.x-b.x)<0)scale*=1.22;
 if(!b.minor&&Gear.set(s,4))scale*=1.12;
 if(kind==='L'||kind==='Q')scale*=1+s.talents[3]*.12;
 if(kind==='J'&&b.guard>0){b.guard=2.62;audio('parry');effect(b,'guard','#c2e9ff',.55);return}
-if(Gear.set(s,0,4)&&kind==='J'&&p.combo===2){
+if(Gear.set(s,0,4)&&kind==='J'&&p.combo===2&&!p.dive){
  scale*=1.65;b.root=Math.max(b.root,.5);fx('lightning',b.x,b.z,96,dir,'#71e9ff',1.15);audio('bolt')
 }
 if(Gear.set(s,4,4)&&kind==='K'&&p.hold>=.94){b.scorch=5.05;b.poison=.36;fx('burst',b.x,b.z,96,dir,'#ff774a',1.05)}
@@ -222,7 +222,7 @@ if(!extra){
 s.freeze=kind==='Q'?.12:heavy?.057:.029;emit('shake',kind==='Q'?16:heavy?9:4.5);audio('impact')
 }
 if(b.hp<=0)fall(b);
-else if(s.mirror&&kind==='J'&&p.combo===2){s.echo=.39;s.echoX=b.x+dir*(d.r+67);s.echoZ=b.z;s.echoDir=-dir}
+else if(s.mirror&&kind==='J'&&p.combo===2&&!p.dive){s.echo=.39;s.echoX=b.x+dir*(d.r+67);s.echoZ=b.z;s.echoDir=-dir}
 }
 function aim(a=p){
 let b=monster();if(b.hp>0&&abs(b.x-a.x)>14)a.face=sgn(b.x-a.x)
@@ -333,6 +333,11 @@ p.dx=dx;p.dz=dz;if(dx)p.face=sgn(dx);p.inv=Gear.has(s,14)?.466:.386;p.cd=Gear.da
 fx('dash',p.x,p.z,64,p.face,'#ffecab',.86);emit('ghost');audio('dodge')
 }
 function startJ(){
+if(p.air>55){
+aim();p.dive=1;p.combo=2;p.recover=0;p.state='strike';p.stateTime=0;p.hit=0;p.vy=Math.min(p.vy,-620);
+audio('kick');return
+}
+p.dive=0;
 aim();p.combo=p.recover>0?(p.combo+1)%3:0;p.recover=.78;p.state='strike';p.stateTime=0;p.hit=0;
 if(near(270,88))p.z=mix(p.z,monster().z,.36);
 audio(p.combo===2?'kick':'punch')
@@ -441,7 +446,7 @@ if(k==='KeyR')guard();
 if(k==='KeyE'&&p.stun<=0)interact();if(k==='KeyF')eat();
 if(k==='Space')dodge(keys);
 if(k==='KeyI'&&p.air<=0&&p.stun<=0){p.air=.05;p.vy=754;effect(p,'jump',color[5],.78,2);audio('jump')}
-if(['KeyJ','KeyK','KeyL','KeyQ'].includes(k)){p.pending=k;p.window=.23}
+if(['KeyJ','KeyK','KeyL','KeyQ'].includes(k)){p.pending=k;p.window=.3}
 }
 function action(dt,keys){
 p.stateTime+=dt;if(p.reach>0)p.reach=Math.max(0,p.reach-dt);
@@ -450,7 +455,12 @@ if(!p.chain)s.streak=0;if(p.window<=0)p.pending='';
 if(p.air>0){p.vy-=2060*dt;p.air+=p.vy*dt;if(p.air<=0){p.air=0;emit('track',true);audio(s.cave?'landWater':['landSand','landGrass','landRock','landRock','landRock'][s.area])}}
 if(p.stun>0){p.x=clampX(p.x-p.face*dt*295);return}
 if(p.state==='hurt')p.state='idle';
+const t0=p.stateTime;
 let dx=Number(keys.has('KeyD'))-Number(keys.has('KeyA')),dz=Number(keys.has('KeyS'))-Number(keys.has('KeyW'));
+if(p.pending&&p.pending!=='KeyJ'&&p.hit&&!p.dive&&(p.state==='strike'&&t0>(p.combo===2?.21:.14)||p.state==='heavy'&&t0>.3&&p.pending!=='KeyK')){
+const k=p.pending;
+if(k==='KeyK'?p.ki>=18:k==='KeyL'?p.skillCD<=0&&alive():p.sp>=100&&alive()){p.state='idle';p.hold=0}
+}
 if(p.state==='idle'){
 const cmd=p.pending;p.pending='';
 if(cmd==='KeyL')useSkill();else if(cmd==='KeyQ')ultimate();else if(cmd==='KeyK')startK();else if(cmd==='KeyJ'||keys.has('KeyJ'))startJ()
@@ -467,9 +477,10 @@ const end=[.246,.28,.435][p.combo],kick=p.combo===2;
 if(t<.122&&(!near(76,100)||abs(monster().x-p.x)>240))v=p.face*(kick?902:643);
 if(t>(kick?.159:.095)&&!p.hit){
 p.hit=1;fx(kick?'kick':'punch',p.x+p.face*105,p.z,120,p.face,'#ffe08b',kick?.99:.73);
-if(near(kick?181:146,76))scoreHit([16,18,29][p.combo],kick?15:7,'J')
+if(p.dive){if(near(196,84))scoreHit(34,24,'J')}
+else if(near(kick?181:146,76))scoreHit([16,18,29][p.combo],kick?15:7,'J')
 }
-if(t>end)p.state='idle';break
+if(t>end){p.state='idle';p.dive=0}break
 }
 case 'dash':
 if(t<=dt+.00001&&p.air<=0)emit('track',true);
