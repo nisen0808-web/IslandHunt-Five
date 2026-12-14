@@ -1,0 +1,6 @@
+node_modules/
+dist/
+dev/*.jpg
+dev/*.html
+dev/*.raw
+dev/*.264

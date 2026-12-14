@@ -1,0 +1,100 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>猎境 · 逆鳞岛 — 潮痕 · 五域篇</title><style>*{box-sizing:border-box}body,html{margin:0;background:#050e18;color:#fff7df;overflow:hidden;font:15px "Microsoft YaHei","PingFang SC",sans-serif;user-select:none;height:100%;width:100%}canvas{outline:0;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,177.7777778vh);height:min(100vh,56.25vw);touch-action:none}#load{position:absolute;left:6%;bottom:10%;font-weight:700;letter-spacing:4px;background:#061628ad;padding:12px 20px;border-left:4px solid #ffd654}</style></head><body><canvas id="screen" width="1920" height="1080" tabindex="0" aria-label="逆鳞岛。回车登岛，Esc 打开手册"></canvas><div id="load">逆 鳞 岛</div><script>(async()=>{'use strict';
+function basis(){
+ const B=new Float64Array(64),order=[],Q=[];
+ for(let j=0;j<64;j++){
+  const v=j>>3,u=j&7;B[j]=(v?.5:.353553390593)*Math.cos(Math.PI*(2*u+1)*v/16);
+  order.push(j);Q.push(j?5.25+1.06*(u+v)+.69*(u*u+v*v):5)
+ }
+ order.sort((a,b)=>(a>>3)+(a&7)-(b>>3)-(b&7)||(((a>>3)+(a&7))&1?1:-1)*(a-b));
+ return {B,order,Q}
+}
+function unpack([w,h,channels,q,data]){
+ const src=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(data):Uint8Array.from(atob(data),a=>a.charCodeAt(0));
+ let off=0,models=[];for(let j=0;j<7;j++){
+  let table=new Uint8Array(4096),f=[],s=[];
+  for(let t=0;t<4096;){const sym=src[off++],n=src[off++]|(src[off++]<<8);if(!n||n+t>4096)throw Error('texture table');
+   s[sym]=t;f[sym]=n;table.fill(sym,t,t+n);t+=n}
+  models.push({table,f,s})
+ }
+ let x=new DataView(src.buffer,src.byteOffset).getUint32(off,true);off+=4;
+ function get(j){const m=models[j],i=x&4095,b=m.table[i];x=m.f[b]*(x>>>12)+i-m.s[b];
+  while(x<8388608){if(off===src.length)throw Error('end of texture');x=x*256+src[off++]}
+  return b
+ }
+ const signed=i=>{let n=get(i);if(n===255)n=get(5)+get(5)*256;return n&1?-(n+1)/2:n/2};
+ const {B,order,Q}=basis(),stride=(w+15)&~15,ht=(h+15)&~15;
+ const Y=new Float32Array(stride*ht),U=new Float32Array(Y.length/4),V=new Float32Array(Y.length/4);
+ const A=new Uint8Array(Y.length),C=new Uint8Array(U.length);
+ if(channels===4){
+  let n=0,k=0;while(n<A.length){let step=get(6);if(k)A.fill(1,n,n+step);n+=step;if(step<255)k=1-k}
+  for(let i=0;i<A.length;i++)if(A[i])C[((i/stride)>>1)*(stride/2)+((i%stride)>>1)]=1
+ }else{A.fill(1);C.fill(1)}
+ const tmp=new Float32Array(64),block=new Float32Array(64);
+ for(let plane=0;plane<3;plane++){
+  const X=[Y,U,V][plane],mask=plane?C:A,l=plane?stride/2:stride,m=plane?ht/2:ht,kq=q*(plane?1.32:1);
+  let dc=0;
+  for(let by=0;by<m;by+=8)for(let bx=0;bx<l;bx+=8){
+   let j=0;while(j<64&&!mask[(by+(j>>3))*l+bx+(j&7)])j++;
+   if(j===64)continue;
+   block.fill(0);dc+=signed(0);block[0]=dc*kq*Q[0];
+   let a=0;
+   for(;;){let n=get(a<6?1:2);if(!n)break;a+=n;if(a>63)throw Error('invalid AC');
+    let b=order[a];block[b]=signed(a<6?3:4)*kq*Q[b]
+   }
+   if(!a){for(let y=0;y<8;y++)X.fill(block[0]*.125,(by+y)*l+bx,(by+y)*l+bx+8);continue}
+   for(let y=0;y<8;y++)for(let j=0;j<8;j++){
+    let v=0;for(let k=0;k<64;k+=8)v+=block[k+j]*B[k+y];tmp[y*8+j]=v
+   }
+   for(let y=0;y<64;y+=8)for(let j=0;j<8;j++){
+    let v=0;for(let k=0;k<8;k++)v+=tmp[y+k]*B[k*8+j];X[(by+(y>>3))*l+bx+j]=v
+   }
+  }
+ }
+ if(off!==src.length||x!==8388608)throw Error('texture checksum');
+ let pixels=new Uint8ClampedArray(w*h*4);
+ for(let y=0,p=0;y<h;y++)for(let i=0;i<w;i++,p+=4){
+  const index=y*stride+i;if(!A[index])continue;
+  const j=(y>>1)*(stride/2)+(i>>1),v=V[j],u=U[j],l=Y[index]+128;
+  pixels[p]=l+1.402*v;pixels[p+1]=l-.34413*u-.71414*v;pixels[p+2]=l+1.772*u;pixels[p+3]=255
+ }
+ return {pixels,w,h}
+}
+const gameSource=document.currentScript?.textContent;
+const gameHeader=decodeURIComponent("%3C!doctype%20html%3E%3Chtml%20lang%3D%22zh-CN%22%3E%3Chead%3E%3Cmeta%20charset%3D%22UTF-8%22%3E%3Cmeta%20name%3D%22viewport%22%20content%3D%22width%3Ddevice-width%2Cinitial-scale%3D1%22%3E%3Ctitle%3E%E7%8C%8E%E5%A2%83%20%C2%B7%20%E9%80%86%E9%B3%9E%E5%B2%9B%20%E2%80%94%20%E6%BD%AE%E7%97%95%20%C2%B7%20%E4%BA%94%E5%9F%9F%E7%AF%87%3C%2Ftitle%3E%3Cstyle%3E*%7Bbox-sizing%3Aborder-box%7Dbody%2Chtml%7Bmargin%3A0%3Bbackground%3A%23050e18%3Bcolor%3A%23fff7df%3Boverflow%3Ahidden%3Bfont%3A15px%20%22Microsoft%20YaHei%22%2C%22PingFang%20SC%22%2Csans-serif%3Buser-select%3Anone%3Bheight%3A100%25%3Bwidth%3A100%25%7Dcanvas%7Boutline%3A0%3Bposition%3Aabsolute%3Bleft%3A50%25%3Btop%3A50%25%3Btransform%3Atranslate(-50%25%2C-50%25)%3Bwidth%3Amin(100vw%2C177.7777778vh)%3Bheight%3Amin(100vh%2C56.25vw)%3Btouch-action%3Anone%7D%23load%7Bposition%3Aabsolute%3Bleft%3A6%25%3Bbottom%3A10%25%3Bfont-weight%3A700%3Bletter-spacing%3A4px%3Bbackground%3A%23061628ad%3Bpadding%3A12px%2020px%3Bborder-left%3A4px%20solid%20%23ffd654%7D%3C%2Fstyle%3E%3C%2Fhead%3E%3Cbody%3E%3Ccanvas%20id%3D%22screen%22%20width%3D%221920%22%20height%3D%221080%22%20tabindex%3D%220%22%20aria-label%3D%22%E9%80%86%E9%B3%9E%E5%B2%9B%E3%80%82%E5%9B%9E%E8%BD%A6%E7%99%BB%E5%B2%9B%EF%BC%8CEsc%20%E6%89%93%E5%BC%80%E6%89%8B%E5%86%8C%22%3E%3C%2Fcanvas%3E%3Cdiv%20id%3D%22load%22%3E%E9%80%86%20%E9%B3%9E%20%E5%B2%9B%3C%2Fdiv%3E%3Cscript%3E");
+const bank=/*TIDE*/;const tex={};
+const status=document.getElementById('load');
+function plate(w,h){const e=document.createElement('canvas');e.width=w;e.height=h;return e}
+function readTex(src){
+ const {w,h,pixels}=unpack(src),cv=plate(w,h);
+ const cx=cv.getContext('2d');cx.putImageData(new ImageData(pixels,w,h),0,0);return cv
+}
+function sliceTex(im,x,y,w,h,wide,high){
+ const c=plate(wide,high);let g=c.getContext('2d');g.imageSmoothingQuality='high';
+ g.drawImage(im,x,y,w,h,0,0,wide,high);
+ return c
+}
+for(let i=0;i<5;i++){
+ const tag=['Key','land','story','wild','king'][i];
+ await new Promise(r=>setTimeout(r,1));
+ const im=readTex(bank[tag]);delete bank[tag];
+ if(!i){tex.poster=im;document.getElementById('screen').getContext('2d',{alpha:false}).drawImage(im,0,0,1920,1080)}
+ if(i===1){
+  const cuts=[[1,412],[416,826],[831,1241],[1246,1658]];
+  for(let k=0;k<4;k++){
+   const [y,end]=cuts[k];
+   tex[['coast','woods','nest','cave'][k]]=sliceTex(im,0,im.height*y/1659,im.width,im.height*(end-y)/1659,948,end-y)
+  }
+ }
+ if(i===2)tex.hunter=tex.fight=im;
+ if(i===3)tex.storm=tex.mantis=sliceTex(im,0,0,im.width,im.height,1086,1448);
+ if(i===4)tex.drake=tex.items=sliceTex(im,0,0,im.width,im.height,1086,1448);
+ status.textContent=['潮水渐退','正在登岛','整装出发','发现足迹','准备就绪'][i]+'  ·  '+(i+1)+' / 5'
+}
+
+const addons=/*EXTRA*/;
+await Promise.all(Object.keys(addons).map(async key=>{
+ const im=new Image();im.src=addons[key];await im.decode();tex[key]=im
+}));
+status.remove();
+/*SCRIPTS*/
+})().catch(e=>{document.body.textContent="加载遇到问题，请在桌面 Chrome 中打开完整文件。 "+e.message})</script></body></html>

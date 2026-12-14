@@ -1,0 +1,7 @@
+*.html -text
+*.js -text
+*.cjs -text
+*.json -text
+*.webp binary
+*.png binary
+*.jpg binary

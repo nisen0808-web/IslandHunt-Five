@@ -1,0 +1,18 @@
+L casts, all form/trait/vow combinations 108
+Q all 6 forms, 3 distinct hits, SP thresholds OK
+U upgrade / cap / refund, R absorbs first hit, passive resistance OK
+raft blocks early and final-boss-only exit, NG+ and ring traversal both ways OK
+cave entry, mirror pact and east exit OK
+death / retry keeps defeated minor OK
+Talent rank 0 ki/sec 5.2 L damage 106 dash CD 0.840 SP 12
+Talent rank 1 ki/sec 7.8 L damage 118 dash CD 0.714 SP 15
+Talent rank 2 ki/sec 10.4 L damage 131 dash CD 0.588 SP 18
+L through boss and rear minor +34 SP confirmed
+Trait checks: unmarked / lightning duration / extra ice poise 39 1.2716666666666667 49
+area 1 遇难海岸 椰甲蟹 1050,1480,2020,3650 patrol x4, chase verified
+area 2 古兽之森 苔牙豚 1050,1480,2020,3650 patrol x4, chase verified
+area 3 霜瀑峡谷 雪貂 1050,1480,2020,3650 patrol x4, chase verified
+area 4 月影神社 夜蝠 1050,1480,2020,3650 patrol x4, chase verified
+area 5 赤霞火口 熔蜥 1050,1480,2020,3650 patrol x4, chase verified
+total minors 20 boss count 5
+no perfect dodge reward from a rooted enemy
