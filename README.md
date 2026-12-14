@@ -78,6 +78,8 @@ node dev/gear.cjs
 node dev/feel.cjs
 ```
 
+`node dev/sim.cjs` 是平衡模拟：按键机器人用不同流派和熟练度打五个首领，输出胜率、用时和掉血。第二个参数可以试首领生命倍率，例如 `node dev/sim.cjs 24 2.5`，不改游戏本身。
+
 构建结果为 dist/IslandHunt-Five.html。发布新版本时，将它复制到仓库根目录，命名为 index.html。art/tide.json 存放前作画面，shell.html 负责解码。art 中另附七幅原图和游戏实际使用的 WebP。修改贴图时保持尺寸比例和动作排列，并同步替换对应的 WebP。
 
 - game.js 控制战斗、天赋、追击、五区与下一猎季。
