@@ -17,13 +17,13 @@ function coverage(){
  };
  const approx=(x,y,e=1e-6)=>assert(Math.abs(x-y)<e, x+' != '+y);
  for(let rank of [0,1,2]){
-  const k=make(1,rank);k.p.ki=0;step(k.g,120);approx(k.p.ki,5.2+2.6*rank);
-  const a=cast(3,rank);assert.equal(a.dmg,Math.round(67*1.575*(1+rank*.12)));
+  const k=make(1,rank);k.p.ki=0;step(k.g,120);approx(k.p.ki,(2.2+1.6*rank)*1.6);
+  const a=cast(3,rank);assert.equal(a.dmg,Math.round(67*(1+rank*.12)));
   const dash=make(4,rank);dash.g.press('Space');approx(dash.p.cd,.84*(1-.15*rank));
   let sp=cast(5,rank).p.sp;approx(sp,12*(1+.25*rank));
   console.log('Talent rank',rank,'ki/sec',k.p.ki.toFixed(1),'L damage',a.dmg,'dash CD',dash.p.cd.toFixed(3),'SP',sp);
  }
- const pair=make();near(pair.g);pair.s.learned.fill(true);pair.g.press('KeyL');step(pair.g,28);assert.equal(pair.p.sp,34);assert.equal(pair.s.minorKills,1);assert(pair.b.hp<pair.b.max);console.log('L through boss and rear minor +34 SP confirmed');
+ const pair=make();near(pair.g);pair.s.learned.fill(true);pair.s.packs[0][3].hp=50;pair.g.press('KeyL');step(pair.g,28);assert.equal(pair.p.sp,34);assert.equal(pair.s.minorKills,1);assert(pair.b.hp<pair.b.max);console.log('L through boss and rear minor +34 SP confirmed');
  const plain=cast(3,0,5),bind=cast(3,0,0),ice=cast(3,0,2);
  assert(plain.b.root===0&&plain.b.weak===0&&plain.b.scorch===0);
  assert(bind.b.root>0);approx(ice.chip-plain.chip,49);

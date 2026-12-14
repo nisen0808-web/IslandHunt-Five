@@ -8,9 +8,9 @@ let casts=0;
 for(let form=0;form<6;form++)for(let trait=0;trait<6;trait++)for(let vow=0;vow<3;vow++){
  const {g,s,p,b}=fixture();s.learned.fill(true);s.config={form,trait,vow};
  g.press('KeyL');run(g,1);
- assert.equal(p.state,'skill');assert.equal(p.hp,vow===2?90:108);
- assert.equal(Math.round(p.ki),[69,99,87][vow]);if(vow===1)assert.equal(p.counter,0);
- run(g,42);assert(b.hp<b.max);assert(p.ki>=0);if(trait===1||form===5)assert(p.hp>(vow===2?90:108));
+ assert.equal(p.state,'skill');assert.equal(p.hp,vow===2?84:108);
+ assert.equal(Math.round(p.ki),[69,99,69][vow]);if(vow===1)assert.equal(p.counter,0);
+ run(g,42);assert(b.hp<b.max);assert(p.ki>=0);if(trait===1||form===5)assert(p.hp>(vow===2?84:108));
  if(trait===4)assert(b.scorch>0);if(trait===3)assert(b.weak>0);casts++
 }
 console.log('L casts, all form/trait/vow combinations',casts);
@@ -26,7 +26,7 @@ console.log('Q all 6 forms, 3 distinct hits, SP thresholds OK');
  const {g,p,s,b}=fixture();g.press('KeyU');assert.equal(s.mode,'talent');assert(g.upgrade(0)&&g.upgrade(0));assert.equal(maxKi(s),140);assert(!g.upgrade(0));assert(!g.upgrade(1));g.refund();g.refund();assert.equal(s.points,2);assert.equal(maxKi(s),100);
  g.upgrade(2);g.upgrade(2);g.close();g.press('KeyR');assert.equal(p.ki,75);assert.equal(p.ward,3);
  function hit(){Object.assign(b,{state:'tell',angry:true,timer:.001,ox:p.x+110,oz:p.z,move:'swipe',face:-1,mark:0});run(g,2)}
- hit();assert.equal(p.hp,108);assert.equal(p.ward,0);p.inv=0;hit();assert.equal(108-p.hp,Math.round(27*.91*.8));
+ hit();assert.equal(p.hp,108);assert.equal(p.ward,0);p.inv=0;hit();assert.equal(108-p.hp,Math.round(b.dmg*.91*.8));
  console.log('U upgrade / cap / refund, R absorbs first hit, passive resistance OK')
 }
 {

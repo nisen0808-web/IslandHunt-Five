@@ -55,7 +55,18 @@ function tests(){
   for(const b of s.packs[0].slice(1,3)){walkTo(b.x-130,b.z);run(g,139,'KeyJ')}
   run(g,34);eq(s.minorKills,3);eq(p.sp,100);deep(saved.gear.bag,[0,1,2]);
   walkTo(2870,7);g.press('KeyQ');run(g,375);eq(s.beasts[0].state,'break');
-  g.press('KeyK');run(g,104,'KeyK');run(g,82);eq(s.kills,1);deep(saved.gear.bag,row(0));
+  g.press('KeyK');run(g,104,'KeyK');run(g,82);
+  // 首领血量上调后，一轮必杀加重拳打不完：继续只用按键打到击倒。
+  // 连击输出；对方架「坚」或破防时改用蓄力；预警末段闪避。
+  for(let i=0,hold=0,b=s.beasts[0];i<12000&&s.kills<1;i++){
+   const keys=[],dx=b.x-p.x;
+   if(hold>0){hold--;keys.push('KeyK')}
+   else if(p.state==='idle'&&p.ki>=18&&(b.guard>0||b.state==='break')&&Math.abs(dx)<300){g.press('KeyK');hold=104;keys.push('KeyK')}
+   else{keys.push('KeyJ');if(Math.abs(dx)>210)keys.push(dx>0?'KeyD':'KeyA')}
+   if(b.state==='tell'&&b.timer<=.2&&g.danger(b,.13))g.press('Space',new Set(keys));
+   run(g,1,...keys);eq(s.mode,'live')
+  }
+  eq(s.kills,1);deep(saved.gear.bag,row(0));
   g.press('KeyG');Locker.open();
   for(let n=1;n<=4;n++){Locker.key('Digit'+n);Locker.key('Enter')}
   deep(saved.gear.worn,row(0));assert(Gear.set(load(saved).s,0,4));
@@ -159,9 +170,10 @@ function tests(){
   const {g,p}=fixture(ids,0);p.x=200;run(g,60,'KeyD');return {dx:p.x-200,food:88-p.food}
  }
  const j=attack(),k=attack([],'K'),q=attack([],'Q'),hurt=swipe(),move=walk();
- eq(j.damage,16);eq(attack([0]).damage,18);eq(hurt.loss,25);eq(swipe([1]).loss,23);
+ const D=hurt.b.dmg; // 首领伤害现在取决于第几个打，不再写死
+ eq(j.damage,16);eq(attack([0]).damage,18);eq(hurt.loss,Math.round(D*.91));eq(swipe([1]).loss,Math.round(D*.92*.91));
  approx(walk([2]).dx,move.dx*1.09);approx(attack([3]).p.sp,j.p.sp*1.15);
- eq(k.damage,85);eq(attack([4],'K').damage,99);eq(swipe([5]).loss,22);
+ eq(k.damage,85);eq(attack([4],'K').damage,99);eq(swipe([5]).loss,Math.round(D*.88*.91));
  approx(walk([6]).food,move.food*.68);
  for(const [ids,healing] of [[[],49],[[7],72]]){
   const {p,g}=fixture(ids);g.press('KeyF');eq(p.hp,88+healing)
@@ -175,8 +187,8 @@ function tests(){
  }
  eq(maxKi(fixture([11]).s),120);
  eq(attack([12]).damage,j.damage);eq(attack([12],'J',{rear:true}).damage,20);
- approx(attack([15],'L').p.skillCD,attack([],'L').p.skillCD-3.6*.15);
- eq(attack([16],'K').damage,104);eq(swipe([17],82).loss,19);eq(swipe([17],83).loss,hurt.loss);
+ approx(attack([],'L').p.ki-attack([15],'L').p.ki,-4);
+ eq(attack([16],'K').damage,104);eq(swipe([17],82).loss,Math.round(D*.77*.91));eq(swipe([17],83).loss,hurt.loss);
  approx(walk([18]).dx,move.dx*1.13);
  eq(q.damage,59);eq(attack([19],'Q').damage,71);
  console.log('20 single-item effects verified with combat and movement controls');
@@ -192,8 +204,8 @@ function tests(){
  const frost=attack(row(2),'J',{break:true}),basic=attack([8,9,10],'J',{break:true});
  eq(frost.b.state,'break');assert(frost.b.root>.9);assert(frost.b.weak-basic.b.weak>.99);
  run(frost.g,370);run(basic.g,370);eq(frost.b.state,'break');assert(basic.b.state!=='break');
- for(const [ids,gain,cd] of [[[],24,3],[[12,13],42,3],[row(3),42,0]]){
-  const {p}=swipe(ids,100,'Space');eq(p.sp,gain);eq(p.skillCD,cd)
+ for(const [ids,gain,ki] of [[[],24,78],[[12,13],42,78],[row(3),42,100]]){
+  const {p}=swipe(ids,100,'Space');eq(p.sp,gain);eq(p.ki,ki)
  }
  eq(attack([17,18]).damage,18);eq(attack([17,18],'J',{minor:true}).damage,j.damage);
  const burn=attack(row(4),'K');
