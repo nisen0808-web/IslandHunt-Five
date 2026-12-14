@@ -43,10 +43,11 @@ poly([[7,99],[325,81],[431,85],[30,106]],gld);poly([[37,111],[206,94],[399,95]],
 c.restore();
 font('穿过五片猎区，带着五枚兽印活着离岛。',X+5,358,23,ivory,'left',600);
 button(X,749,278,62,hasSave?'继续狩猎':'开始狩猎','ENTER   ›',()=>startRun(hasSave));
-button(X+295,749,234,62,'实战演示','T   ›',reelStart,false);
-if(hasSave)button(X+546,749,221,62,wall<confirmRestart?'确认重开':'重新登岛','R',()=>startRun(false),false);
-button(X+(hasSave?783:550),749,236,62,'保存离线版','O',saveGameFile,false);
-font(wall<confirmRestart?'再次按 R 会清空本次进度，按 Esc 取消':wall<exportEnd?exportHint:'五域狩猎　 /　六系念能力　 /　气的修行',X+6,846,17,'#fff3ce','left',600);
+button(X+295,749,211,62,'实战演示','T   ›',reelStart,false);
+button(X+519,749,189,62,'重看片头','P  ›',()=>input('KeyP'),false);
+if(hasSave)button(X+721,749,191,62,wall<confirmRestart?'确认重开':'重新登岛','R',()=>startRun(false),false);
+button(X+(hasSave?925:721),749,208,62,'保存离线版','O',saveGameFile,false);
+font(wall<confirmRestart?'再次按 R 会清空本次进度，按 Esc 取消':wall<exportEnd?exportHint:'五域狩猎　 /　六系念能力　 /　五套猎装',X+6,846,17,'#fff3ce','left',600);
 font('V  全屏　　B  声音'+(mute?'关':'开'),1512,815,18,'#fff9df','right',500);
 font('01 — 05     /     逆 鳞 岛',1512,848,18,gld,'right',700)
 }
@@ -80,9 +81,9 @@ const ready=cfg.vow===1?p.counter>0:cfg.vow===2?p.hp>18&&p.ki>=12:p.ki>=30;
 const data=[
 ['J','连击',0,0,ivory,'KeyJ',0,true],
 ['K','蓄力',1,0,gld,'KeyK',0,p.ki>=18],
-['L',formNames[cfg.form],2,p.skillCD,color[cfg.trait],'KeyL',cfg.vow===1?2.35:3.6,ready],
-['空格','闪避',3,p.cd,'#abdefe','Space',.84*(1-.15*s.talents[4]),true],
-['R',p.ward>0?'护体中':'护体',6,p.wardCD,'#8affe2','KeyR',9,p.ki>=(p.state==='charge'?42:24)],
+['L',formNames[cfg.form],2,p.skillCD,color[cfg.trait],'KeyL',Gear.cooldown(s,cfg.vow),ready],
+['空格','闪避',3,p.cd,'#abdefe','Space',Gear.dash(s,false),true],
+['R',p.ward>0?'护体中':'护体',6,p.wardCD,'#8affe2','KeyR',Gear.ward(s),p.ki>=(p.state==='charge'?42:24)],
 ['Q',ultNames[cfg.form],4,100-p.sp,'#6ef7ff','KeyQ',100,true]
 ];
 data.forEach(([k,n,sym,t,col,code,max,enabled],i)=>{
@@ -135,7 +136,7 @@ if(s.beasts[i].hp>0)spark(x,92,8,'#142336')
 font('第 '+s.day+' 猎季　 /　'+(s.cave?'水镜洞庭':'0'+(n+1)+'   '+zoneNames[n])+'　 /　兽印 '+huntCount()+'⁄5',1558,51,20,ivory,'right',700);
 let X=1561;
 const pending=s.points>0&&s.talents.some(v=>v<2);
-for(const [title,key,w,co] of [['Esc 手册','Escape',100],['M 地图','KeyM',92],['N 念能力','KeyN',111],['U 天赋'+(pending?' +'+s.points:''),'KeyU',pending?126:102,pending?gld:ivory]]){
+for(const [title,key,w,co] of [['Esc 手册','Escape',91],['M 地图','KeyM',80],['N 念能力','KeyN',97],['U 天赋'+(pending?' +'+s.points:''),'KeyU',pending?106:84,pending?gld:ivory],['G 装备'+(s.gear.fresh.length?' ◆':''),'KeyG',s.gear.fresh.length?101:83,s.gear.fresh.length?aqua:ivory]]){
 X-=w;const x=X,over=field(x,70,w,41);
 slash(x,73,w-3,35,over?'#28364af1':'#061628a3',over?gld:null,1,7);
 font(title,x+w*.5-2,90,16,co||ivory,'center',700);
@@ -261,7 +262,7 @@ glow(x,740,162,col,.22);Sakuga.aura(c,x,823,147,82,col,.69,wall,false);
 cel('hunter',[11,4,5,7,9,10][f.form],x-6,823,.545,1);
 font('L　'+natures[f.trait]+' · '+formNames[f.form],304,704,34,col,'left',900,kai);
 font('Q　'+ultNames[f.form],304,757,31,ivory,'left',900,kai);
-font(vows[f.vow]+'　 /　冷却 '+(f.vow===1?'2.35':'3.6')+' 秒　 /　威力 ×'+[1,2.24,1.69][f.vow].toFixed(2),658,708,20,ivory);
+font(vows[f.vow]+'　 /　冷却 '+(Number(Gear.cooldown(S,f.vow).toFixed(2)))+' 秒　 /　威力 ×'+[1,2.24,1.69][f.vow].toFixed(2),658,708,20,ivory);
 font(['突进重击，击碎韧性','直线贯穿，波及后排','突入敌阵，连击路径上的敌人','锁住敌群，将小兽拉向中心','冰封大范围敌人','令目标易伤，恢复 37 生命并回满气'][f.form],658,757,18,'#d1e9ea');
 button(1128,696,377,69,'确定并装备','ENTER  ›',commitForge);
 font('点击选项或用方向键切换　　Esc 取消',304,818,18,'#e0eff4','left',500)
@@ -334,13 +335,14 @@ const rows=[
 ['K　蓄力','消耗 18 气，按住约 0.85 秒后松开。打空黄色韧性条可破防。'],
 ['空格  /  I','按移动方向闪避或用 I 跳起。红色预警变金时闪避可反击。'],
 ['N  /  L','用 N 搭配系别、兽印和制约，再按 L 发动技能。'],
-['U  /  R','用 U 分配天赋。按 R 消耗 24 气护体，3 秒内抵挡一次攻击。'],
+['U  /  R','U 分配天赋。按 R 消耗 24 气护体，可抵挡一次攻击。'],
+['G　装备','小兽掉落护手、猎装和猎靴。首领掉落吊坠，同套穿满 2 件或 4 件有加成。'],
 ['Q　必杀','连击和极限闪避积攒爆发。满 100 后，靠近敌人释放系别必杀。'],
 ['E  /  F','按 E 拾取、休息或进入洞庭。按 F 消耗干粮，恢复生命与饱食。'],
 ['M / B / H / V','地图、声音、隐藏界面、全屏。跨区和猎获时自动记录进度。']
 ];
 for(let j=0;j<rows.length;j++){
-let y=214+j*59;font(rows[j][0],101,y,21,gld);font(rows[j][1],294,y,20,ivory,'left',500);
+let y=202+j*55;font(rows[j][0],101,y,21,gld);font(rows[j][1],294,y,20,ivory,'left',500);
 }
 if(S.cave){
 cel('hunter',5,1284,525,.87,-1,.36);
@@ -363,15 +365,16 @@ const won=S.mode==='victory';fill(0,0,VW,VH,shade(0,0,1404,0,[[0,'#03101af8'],[1
 font(won?'五印归航':'狩猎失败',121,270,93,ivory,'left',900,kai,2,.12);
 font(won?'第 '+S.day+' 猎季　/　木筏已经驶离这片海岸':'倒在了「'+S.causes+'」',129,378,25,gld);
 font('本季兽印　'+huntCount()+' / 5　　猎获小兽　'+S.minorKills+' / 20　　积分　'+S.score,129,460,22);
-font('最长连击　'+S.comboBest+'　　极限闪避　'+S.dodges,129,508,22);
-font(won?'再次登岛将保留能力，所有魔兽都会变强。':'保留已猎获的兽印，从本区重新挑战。',129,581,21);
+font('最长连击　'+S.comboBest+'　　极限闪避　'+S.dodges+'　　装备　'+S.gear.bag.length+' / 20',129,508,22);
+font(won?'下个猎季保留装备和念能力，岛上魔兽变强。':'保留装备和已猎获的兽印，从本区重新挑战。',129,581,21);
 button(125,687,405,70,won?'下一个猎季':'重新挑战','ENTER  ›',()=>input('Enter'));
 if(won)button(556,687,310,70,'留在岛上','ESC',()=>input('Escape'),false)
 }
 function hud(){
 if(S.mode!=='forge')forgeOpen=false;
 if(S.mode==='title')opening();
-if(S.mode==='live')hudTop();
+if(S.mode==='live'){hudTop();Locker.toast()}
+if(S.mode==='gear')Locker.draw();
 if(S.mode==='forge')forge();
 if(S.mode==='mirror'){
 fade(900,278,'#021120f5','#0715232a');font('镜中人',98,492,66,ivory,'left',900,kai);
@@ -386,5 +389,6 @@ if(S.mode==='map')map();
 if(S.mode==='help')help();
 if(['victory','down'].includes(S.mode))finish()
 }
+
 
 

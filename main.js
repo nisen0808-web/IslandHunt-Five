@@ -1,6 +1,6 @@
 const SAVEID='wild-isle-five-r1';
 let hasSave=false,saved=null,prior=0,transient=new Map(),theatre=null,reelClock=0,hiddenWatch=false,saveAt=0;
-const islandKeys=['cave','mirror','spring','area','day','elapsed','world','items','config','learned','log','kills','minorKills','talents','points','dodges','comboBest','score','spend','beasts','packs','lastDrop','firstSkill','gate'];
+const islandKeys=['cave','mirror','spring','area','day','elapsed','world','items','config','learned','log','kills','minorKills','talents','points','dodges','comboBest','score','spend','beasts','packs','lastDrop','firstSkill','gate','gear'];
 const hunterKeys=['x','z','face','hp','food','bread','ki','sp','skillCD','cd','ward','wardCD','counter'];
 function validSave(r){
 const num=Number.isFinite,validFoe=(b,i)=>b&&b.i===i&&num(b.hp)&&b.hp>=0&&b.hp<=b.max&&num(b.x)&&num(b.z)&&Array.isArray(b.history)&&(!b.move||moveData[b.move]);
@@ -28,6 +28,7 @@ if(!validSave(saved))return false;
 const r=JSON.parse(JSON.stringify(saved));
 for(const k of islandKeys)if(k in r)S[k]=r[k];
 for(const k of hunterKeys)pl[k]=r.p[k];
+Gear.restore(S,r.gear);
 pl.x=clampX(pl.x);pl.z=clampZ(pl.z);pl.ki=cap(pl.ki,0,maxKi(S));pl.inv=1;
 saveAt=S.elapsed+10;
 return true
@@ -41,6 +42,7 @@ confirmRestart=-1;init();const resumed=resume&&restore(),won=resumed&&saved.won;
 snapCam();try{IsleAudio.start()}catch{mute=true}ctrl.begin();
 if(resumed){
 if(won){S.mode='victory';S.ending=true}
+else if(!saved.gear&&S.gear.bag.length){ctrl.notify('已补发 '+S.gear.bag.length+' 件装备　·　按 G 查看',3.2);persist()}
 else ctrl.notify('继续狩猎　·　'+(S.cave?'水镜洞庭':zoneNames[S.area]),1.65)
 }else persist();
 prior=0
@@ -59,6 +61,8 @@ exportEnd=wall+4
 }
 function input(k){
 if(k==='KeyB'){mute=!mute;return}
+if(S.mode==='title'&&k==='KeyP'){Intro.begin(true);return}
+if(S.mode==='gear'){Locker.key(k);return}
 if(S.mode==='title'&&k==='KeyO'){saveGameFile();return}
 if(S.mode==='help'&&k==='Home'){persist();reelStop();return}
 if(S.mode==='title'&&k==='KeyT'){reelStart();return}
@@ -90,7 +94,7 @@ return
 }
 const before=S.mode;ctrl.press(k,keys);
 if(before==='down'&&S.mode==='live'||before==='victory'&&S.mode==='live')persist();
-if(S.mode!==before){keys.clear();transient.clear();handles=[];forgeOpen=false;noui=false}
+if(S.mode!==before){keys.clear();transient.clear();handles=[];forgeOpen=false;noui=false;if(S.mode==='gear')Locker.open()}
 }
 function clickSkill(k){if(S.mode!=='live')return;keys.add(k);input(k);transient.set(k,k==='KeyK'?.94:.13)}
 addEventListener('keydown',e=>{
@@ -98,6 +102,7 @@ if(e.altKey||e.metaKey||e.ctrlKey)return;
 if(e.code==='KeyV'&&!e.repeat){if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});else document.documentElement?.requestFullscreen?.().catch(()=>{});return}
 let k=e.code==='ShiftRight'?'ShiftLeft':e.code==='NumpadEnter'?'Enter':e.code;if(['Home','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','Tab'].includes(k))e.preventDefault();
 if(e.repeat)return;
+if(Intro.active()){Intro.key(k);return}
 if(theatre){if(e.code==='Escape'||e.code==='KeyT')reelStop();if(e.code==='KeyB')mute=!mute;return}
 if(S.mode==='live')keys.add(k);input(k)
 });
@@ -108,15 +113,16 @@ screen.style.cursor=handles.some(b=>field(b.x,b.y,b.w,b.h))?'pointer':'default'
 };
 screen.onpointermove=pointer;
 screen.onpointerdown=e=>{
-pointer(e);screen.focus();if(theatre){reelStop();return}if(e.button===2){clickSkill('Space');return}
+pointer(e);screen.focus();if(Intro.active()){Intro.click(mouseX,mouseY);return}if(theatre){reelStop();return}if(e.button===2){clickSkill('Space');return}
 const hit=handles.find(o=>field(o.x,o.y,o.w,o.h));
 if(hit){hit.fn();return}
 if(S.mode==='title'){if(confirmRestart<=wall)startRun(hasSave);return}
 if(S.mode==='live'){keys.add('KeyJ');input('KeyJ')}
 };
 addEventListener('pointerup',()=>keys.delete('KeyJ'));screen.oncontextmenu=e=>e.preventDefault();
-addEventListener('focus',()=>{hiddenWatch=false;prior=0});
+addEventListener('focus',()=>{hiddenWatch=false;prior=0;Intro.resume()});
 function blurGame(){
+if(Intro.active()){Intro.pause();return}
 if(theatre){hiddenWatch=true;prior=0;IsleAudio.update(S.area,false,mute,true);return}
 keys.clear();transient.clear();pl.pending='';pl.window=0;
 if(S.mode==='live'){S.mode='help';noui=false}prior=0;persist();
@@ -124,7 +130,7 @@ IsleAudio.update(S.area,false,mute,true)
 }
 addEventListener('blur',blurGame);
 addEventListener('pagehide',persist);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)blurGame();else hiddenWatch=false});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)blurGame();else {hiddenWatch=false;Intro.resume()}});
 function advance(dt,skipDraw=false){
 wall+=dt;
 for(let [k,t] of transient){if(t<=dt){keys.delete(k);transient.delete(k)}else transient.set(k,t-dt)}
@@ -132,7 +138,7 @@ const count=Math.ceil(dt*90);
 for(let j=0;j<count;j++)ctrl.step(dt/count,keys);
 const combat=S.mode==='live'&&ctrl.foes().some(b=>b.hp>0&&b.angry&&abs(b.x-pl.x)<1030);
 if(!theatre&&S.mode==='live'&&!combat&&pl.state==='idle'&&S.elapsed>=saveAt)persist();
-IsleAudio.update(S.area,combat,mute,['help','map','forge','mirror','talent'].includes(S.mode));
+IsleAudio.update(S.area,combat,mute,['help','map','forge','mirror','talent','gear'].includes(S.mode));
 if(!skipDraw)scene(dt)
 }
 
@@ -249,9 +255,11 @@ c.save();slash(684,139,232,35,'#0b1b2add','#ffdd8099',1,10);font('实战演示  
 }
 function cycle(t){
 let dt=prior?cap((t-prior)*.001,0,.08):1/60;prior=t;
-if(theatre)project(dt);else advance(dt);requestAnimationFrame(cycle)
+if(Intro.active())Intro.frame(t);else if(theatre)project(dt);else advance(dt);requestAnimationFrame(cycle)
 }
+Intro.auto();
 requestAnimationFrame(cycle);
+
 
 
 

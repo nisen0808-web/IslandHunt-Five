@@ -1,7 +1,7 @@
 const fs=require('fs'),sharp=require('sharp'),read=n=>fs.readFileSync(n,'utf8'),head=read('shell.html');
 const unpack=new Function(head.slice(head.indexOf('function basis()'),head.indexOf('const gameSource'))+'\nreturn unpack')();
 const base=JSON.parse(read('art/tide.json')),content=read('dist/IslandHunt-Five.html');
-const res={Key:[1056,41],land:[894,38],story:[1100,47],wild:[840,44],king:[860,44],north:[1520,42],eyes:[1100,45],minions:[564,43],chieftains:[826,45]};
+const res={Key:[1056,41],land:[894,38],story:[1100,47],wild:[840,44],king:[860,44],north:[1520,42],eyes:[1100,45],minions:[564,43],chieftains:[826,45],prologue:[940,45],clash:[1152,47],regalia:[900,50]};
 (async()=>{
  const blobs={};let bytes=0;
  for(let [tag,[wid,q]] of Object.entries(res)){
@@ -27,3 +27,4 @@ const res={Key:[1056,41],land:[894,38],story:[1100,47],wild:[840,44],king:[860,4
  'await Promise.all(Object.keys(bank).map(async k=>{tex[k]=await pic(k)}));\n'+content.slice(content.indexOf('status.remove();'));
  fs.writeFileSync('dev/compact.html',html);console.log('all bytes',bytes,Buffer.byteLength(html))
 })()
+

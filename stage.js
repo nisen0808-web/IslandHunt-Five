@@ -98,8 +98,8 @@ function drop(x,y,w,scale=1){
 c.save();c.translate(x,y);c.scale(w,w*.17);let g=c.createRadialGradient(0,0,0,0,0,1);
 g.addColorStop(0,'#110d1dcd');g.addColorStop(.45,'#1c122191');g.addColorStop(1,'#11112100');c.globalAlpha*=scale;dot(0,0,1,g);c.restore()
 }
-function cel(name,i,x,y,scale,face=1,flash=0,opacity=1){
-if(name==='hunter'&&i>=8){name='fight';i-=8}const a=atlas[name][i];c.save();c.globalAlpha*=cap(opacity);c.translate(x,y);c.scale(scale*face,scale);c.drawImage(a.q,-a.ax,-a.base);
+function cel(name,i,x,y,scale,face=1,flash=0,opacity=1,gearLook=undefined){
+if(name==='hunter'&&i>=8){name='fight';i-=8}const a=atlas[name][i];c.save();c.globalAlpha*=cap(opacity);c.translate(x,y);c.scale(scale*face,scale);c.drawImage(wardrobeCel(name,i,a,gearLook),-a.ax,-a.base);
 if(flash>0){c.globalAlpha*=cap(flash);c.drawImage(a.flash,-a.ax,-a.base)}
 c.restore()
 }
@@ -593,3 +593,4 @@ if(!noui||S.mode!=='live')hud();
 if(S.cut>0)novaIntro();
 if(S.transition>.18)fill(0,0,VW,VH,'rgba(5,10,17,'+cap((S.transition-.18)*1.68)+')')
 }
+
