@@ -34,6 +34,9 @@ saveAt=S.elapsed+10;
 return true
 }
 try{saved=JSON.parse(localStorage.getItem(SAVEID));hasSave=validSave(saved)}catch{}
+// 读不出来的旧档先另存一份，避免玩家点「开始」后被新进度直接覆盖
+let brokenSave=false;
+try{const raw=localStorage.getItem(SAVEID);if(raw&&!hasSave){brokenSave=true;localStorage.setItem(SAVEID+'-bak',raw)}}catch{}
 init();
 let confirmRestart=-1;
 function startRun(resume){
@@ -47,7 +50,7 @@ else ctrl.notify('继续狩猎　·　'+(S.cave?'水镜洞庭':zoneNames[S.area]
 }else persist();
 prior=0
 }
-let exportHint='',exportEnd=0;
+let exportHint=brokenSave?'旧存档无法读取，已另存一份备份，不会被新进度覆盖。':'',exportEnd=brokenSave?9:0;
 function saveGameFile(){
 try{
 if(!gameSource)throw Error('script');
@@ -131,6 +134,73 @@ IsleAudio.update(S.area,false,mute,true)
 addEventListener('blur',blurGame);
 addEventListener('pagehide',persist);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)blurGame();else {hiddenWatch=false;Intro.resume()}});
+function vDown(k){
+if(Intro.active()){Intro.key(k);return}
+if(theatre){if(k==='Escape')reelStop();return}
+if(S.mode==='live')keys.add(k);input(k)
+}
+function vUp(k){keys.delete(k);transient.delete(k)}
+const padHeld=new Set();let padLive=null,padWait=false;
+function padPoll(){
+let gp=null;
+try{gp=[...(navigator.getGamepads?.()||[])].find(g=>g&&g.connected&&g.buttons.length>9)}catch{}
+if(!gp){if(padHeld.size){for(const k of padHeld)vUp(k);padHeld.clear()}return}
+const b=i=>!!gp.buttons[i]?.pressed,lx=gp.axes[0]||0,ly=gp.axes[1]||0;
+const live=S.mode==='live'&&!Intro.active()&&!theatre,want=new Set();
+const any=gp.buttons.some(v=>v.pressed)||abs(lx)>.4||abs(ly)>.4;
+// 进出菜单时先等所有键松开，免得战斗里按着的键在菜单里被当成确认
+if(live!==padLive){padLive=live;padWait=true;for(const k of padHeld)vUp(k);padHeld.clear()}
+if(padWait){if(any)return;padWait=false}
+if(live){
+if(lx<-.4)want.add('KeyA');if(lx>.4)want.add('KeyD');if(ly<-.4)want.add('KeyW');if(ly>.4)want.add('KeyS');
+const map=[[0,'KeyJ'],[2,'KeyK'],[1,'Space'],[3,'KeyI'],[5,'KeyL'],[7,'KeyQ'],[4,'KeyR'],[6,'ShiftLeft'],[12,'KeyE'],[13,'KeyF'],[14,'KeyG'],[15,'KeyN'],[8,'KeyM'],[9,'Escape'],[10,'KeyU']];
+for(const [i,k] of map)if(b(i))want.add(k)
+}else{
+if(b(14)||lx<-.5)want.add('ArrowLeft');if(b(15)||lx>.5)want.add('ArrowRight');if(b(12)||ly<-.5)want.add('ArrowUp');if(b(13)||ly>.5)want.add('ArrowDown');
+if(b(0)||b(9))want.add('Enter');if(b(1))want.add('Escape');if(b(2))want.add('KeyZ')
+}
+for(const k of want)if(!padHeld.has(k)){padHeld.add(k);vDown(k)}
+for(const k of [...padHeld])if(!want.has(k)){padHeld.delete(k);vUp(k)}
+}
+const touchUI=(()=>{
+const css=document.createElement('style');
+css.textContent='#tp{position:fixed;inset:0;z-index:5;pointer-events:none;display:none;touch-action:none}#tp.on{display:block}#tp.off .tb,#tp.off #ts{display:none}'+
+'.tb{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid #ffe7a8aa;background:#0b1b2a88;color:#fff3cf;font:700 4.4vmin "Microsoft YaHei","PingFang SC",sans-serif;display:flex;align-items:center;justify-content:center;touch-action:none;-webkit-tap-highlight-color:transparent}'+
+'.tb.dn{background:#ffd654aa;color:#0b1b2a}#ts{position:absolute;left:0;bottom:0;width:42vw;height:66vh;pointer-events:auto;touch-action:none}'+
+'#tk{position:absolute;width:22vmin;height:22vmin;margin:-11vmin 0 0 -11vmin;border-radius:50%;border:2px solid #ffe7a877;background:#0b1b2a55;display:none}#tn{position:absolute;left:50%;top:50%;width:9vmin;height:9vmin;margin:-4.5vmin 0 0 -4.5vmin;border-radius:50%;background:#ffe7a8aa}'+
+'#rot{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#050e18f2;color:#ffe7a8;font:700 20px "Microsoft YaHei","PingFang SC",sans-serif;letter-spacing:3px;text-align:center;padding:24px}@media (orientation:portrait) and (pointer:coarse){#rot{display:flex}}';
+document.head.appendChild(css);
+const root=document.createElement('div');root.id='tp';
+const zone=document.createElement('div');zone.id='ts';
+const base=document.createElement('div');base.id='tk';const nub=document.createElement('div');nub.id='tn';base.appendChild(nub);zone.appendChild(base);root.appendChild(zone);
+const rot=document.createElement('div');rot.id='rot';rot.textContent='请把设备横过来游玩';
+for(const [k,label,r,bm,size] of [['KeyJ','击',5,6,16],['Space','闪',24,4,12],['KeyK','蓄',22,19,12],['KeyL','念',6,25,12],['KeyQ','必',8,40,10],['KeyI','跳',39,4,10],['KeyR','护',36,17,10],['KeyE','取',22,34,9],['KeyF','食',34,30,9]]){
+const el=document.createElement('div');el.className='tb';el.textContent=label;
+el.style.cssText='right:'+r+'vmin;bottom:'+bm+'vmin;width:'+size+'vmin;height:'+size+'vmin';
+const up=e=>{e.preventDefault();el.classList.remove('dn');vUp(k)};
+el.addEventListener('pointerdown',e=>{e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch{}el.classList.add('dn');vDown(k)});
+el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+root.appendChild(el)
+}
+// 左半屏任意位置按下即出现摇杆；推到外圈算奔跑
+let sid=null,ox=0,oy=0;const dirs=new Set();
+const apply=want=>{for(const k of want)if(!dirs.has(k)){dirs.add(k);vDown(k)}for(const k of [...dirs])if(!want.has(k)){dirs.delete(k);vUp(k)}};
+const move=e=>{
+if(e.pointerId!==sid)return;e.preventDefault();
+const R=Math.min(innerWidth,innerHeight)*.11,dx=e.clientX-ox,dy=e.clientY-oy,d=Math.hypot(dx,dy)||1,k=Math.min(1,d/R),want=new Set();
+nub.style.transform='translate('+dx/d*k*R+'px,'+dy/d*k*R+'px)';
+if(d>R*.28){if(dx/d>.38)want.add('KeyD');if(dx/d<-.38)want.add('KeyA');if(dy/d>.5)want.add('KeyS');if(dy/d<-.5)want.add('KeyW');if(k>.86)want.add('ShiftLeft')}
+apply(want)
+};
+const end=e=>{if(e.pointerId!==sid)return;sid=null;base.style.display='none';nub.style.transform='';apply(new Set())};
+zone.addEventListener('pointerdown',e=>{if(sid!==null)return;e.preventDefault();sid=e.pointerId;ox=e.clientX;oy=e.clientY;try{zone.setPointerCapture(sid)}catch{}base.style.left=ox+'px';base.style.top=oy-zone.getBoundingClientRect().top+'px';base.style.display='block'});
+zone.addEventListener('pointermove',move);zone.addEventListener('pointerup',end);zone.addEventListener('pointercancel',end);
+document.body.appendChild(root);document.body.appendChild(rot);
+const show=()=>root.classList.add('on');
+try{if(matchMedia('(pointer:coarse)').matches)show()}catch{}
+addEventListener('touchstart',show,{once:true,passive:true});
+return {sync(live){root.classList.toggle('off',!live);if(!live&&dirs.size)apply(new Set())}}
+})();
 function advance(dt,skipDraw=false){
 wall+=dt;
 for(let [k,t] of transient){if(t<=dt){keys.delete(k);transient.delete(k)}else transient.set(k,t-dt)}
@@ -255,6 +325,7 @@ c.save();slash(684,139,232,35,'#0b1b2add','#ffdd8099',1,10);font('实战演示  
 }
 function cycle(t){
 let dt=prior?cap((t-prior)*.001,0,.08):1/60;prior=t;
+padPoll();touchUI.sync(S.mode==='live'&&!Intro.active()&&!theatre);
 if(Intro.active())Intro.frame(t);else if(theatre)project(dt);else advance(dt);requestAnimationFrame(cycle)
 }
 Intro.auto();
