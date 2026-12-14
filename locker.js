@@ -3,6 +3,11 @@ const Locker=(()=>{
  let slot=0,area=0,stampAt=-100,flashId=-1;
  const have=id=>S.gear.bag.includes(id),isNew=id=>S.gear.fresh.includes(id);
  const which=()=>area*4+slot;
+ const labelFor=i=>Gear.items[i].name+(S.field?.ranks[i]?'  +'+S.field.ranks[i]:'');
+ const effectFor=i=>{
+  const n=S.field?.ranks[i]||0,k=i%4;
+  return Gear.items[i].desc+(n?'　'+['攻击','减伤','削韧','攻击'][k]+' +'+(n*[5,4,6,4][k])+'%':'')
+ };
  const count=(outfit,a)=>outfit.filter(i=>i>=0&&Math.floor(i/4)===a).length;
  const tone=id=>Gear.sets[Math.floor(id/4)].color;
  const ink='#0b192b',dim='#b0c3d5',muted='#809ab5';
@@ -118,7 +123,7 @@ const Locker=(()=>{
    if(g.fresh.some(n=>n%4===k)){glow(x+w-19,y+24,17,coral,.37);spark(x+w-19,y+24,9,coral)}
    if(owned){glow(x+65,y+76,61,co,.14);Gear.icon(id,x+63,y+77,71)}
    else empty(x+64,y+76,k);
-   fit(owned?Gear.items[id].name:'未装备',x+62,y+126,16,110,owned?co:muted,'center');
+   fit(owned?labelFor(id):'未装备',x+62,y+126,16,110,owned?co:muted,'center');
    handles.push({x,y,w,h,fn:()=>chooseSlot(k)})
   }
  }
@@ -134,7 +139,7 @@ const Locker=(()=>{
    c.save();c.globalAlpha=owned?1:on?.74:.43;
    poly([[x+13,y+4],[x+18,y+4],[x+7,y+h-4],[x+2,y+h-4]],co);
    glow(x+65,y+57,65,co,on?.28:.15);Gear.icon(id,x+63,y+55,85);c.restore();
-   fit(item.name,x+123,y+38,23,183,owned||on?ivory:'#9caebc');
+   fit(labelFor(id),x+123,y+38,23,183,owned||on?ivory:'#9caebc');
    font(zoneNames[a],x+123,y+76,16,owned||on?co:muted);
    if(worn){
     slash(x+243,y+61,80,27,'#eecd7922',gld,1,5);
@@ -153,14 +158,14 @@ const Locker=(()=>{
   const loss=old>=0&&(total===2||total===4);
   slash(1037,183,486,551,shade(1040,185,1480,727,[[0,'#182f45ef'],[1,'#071423fc']]),'#d1fff745',1,18);
   glow(1137,266,115,co,.18);Gear.icon(id,1130,267,128);
-  fit(item.name,1210,249,33,282,ivory,'left',900,kai);
+  fit(labelFor(id),1210,249,33,282,ivory,'left',900,kai);
   fit(set.name+'套装　/　'+Gear.slots[slot],1211,294,18,280,co);
   fit(item.source,1079,357,17,409,owned?dim:gld);
   line(1078,383,1487,383,'#bfd7e44d',1);
   font('当前',1078,418,17,dim);
-  fit(old<0?'未装备':Gear.items[old].desc,1153,418,20,332,old<0?muted:ivory);
+  fit(old<0?'未装备':effectFor(old),1153,418,20,332,old<0?muted:ivory);
   font(wearing?'卸下':owned?'穿戴':'试穿',1078,463,17,wearing?coral:co);
-  fit(wearing?'移除该部位加成':item.desc,1153,463,21,332,wearing?'#ffb498':co);
+  fit(wearing?'移除该部位加成':effectFor(id),1153,463,21,332,wearing?'#ffb498':co);
   line(1078,498,1487,498,'#bfd7e44d',1);
   fit(set.name+'套装',1078,535,25,214,ivory,'left',900,kai);
   font(before+' / 4    →    '+next+' / 4',1486,535,18,wearing?'#ffae8b':co,'right');
@@ -205,12 +210,13 @@ const Locker=(()=>{
   slash(x,y,w,h,field(x,y,w,h)?'#203a50f9':'#071526eb',co,1.4,12);
   glow(x+49,y+40,48,co,.3);Gear.icon(d.id,x+49,y+42,65);
   font('获得装备',x+97,y+24,15,gld);
-  fit(item.name,x+97,y+55,24,167,ivory,'left',900,kai);
+  fit(labelFor(d.id),x+97,y+55,24,167,ivory,'left',900,kai);
   slash(x+254,y+23,39,37,gld,null,1,5);
   font('G',x+274,y+42,22,ink,'center',900,numface,0);
   c.restore();handles.push({x,y,w,h,fn:()=>input('KeyG')})
  }
  return {open,key,draw,toast}
 })();
+
 
 

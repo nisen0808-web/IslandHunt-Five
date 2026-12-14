@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const context=vm.createContext({assert,console});
-vm.runInContext(fs.readFileSync('game.js','utf8')+'\n('+tests.toString()+')()',context);
+vm.runInContext(['tide-field.js','bonds.js','expedition.js','game.js'].map(p=>fs.readFileSync(p,'utf8')).join('\n')+'\n('+tests.toString()+')()',context);
 function tests(){
 const fixture=()=>{let g=game();g.begin();let s=g.s,p=s.p;s.area=3;Object.assign(p,{x:2680,z:8,hp:108,ki:99,counter:4});return {g,p,s,b:s.beasts[3]}};
 const run=(g,n,keys=new Set())=>{for(let i=0;i<n;i++)g.step(1/120,keys)};
@@ -46,3 +46,4 @@ console.log('Q all 6 forms, 3 distinct hits, SP thresholds OK');
  const {g,p,s,b}=fixture();p.hp=1;Object.assign(b,{state:'tell',angry:true,timer:.001,ox:p.x+110,oz:p.z,move:'swipe',face:-1,mark:0});s.packs[3][0].hp=0;run(g,2);assert.equal(s.mode,'down');g.press('Enter');assert.equal(s.mode,'live');assert.equal(p.hp,HEROHP);assert.equal(s.packs[3][0].hp,0);assert(!s.beasts[3].angry);console.log('death / retry keeps defeated minor OK')
 }
 }
+

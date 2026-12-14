@@ -1,6 +1,6 @@
 const SAVEID='wild-isle-five-r1';
 let hasSave=false,saved=null,prior=0,transient=new Map(),theatre=null,reelClock=0,hiddenWatch=false,saveAt=0;
-const islandKeys=['cave','mirror','spring','area','day','elapsed','world','items','config','learned','log','kills','minorKills','talents','points','dodges','comboBest','score','spend','beasts','packs','lastDrop','firstSkill','gate','gear'];
+const islandKeys=['cave','mirror','spring','area','day','elapsed','world','items','config','learned','log','kills','minorKills','talents','points','dodges','comboBest','score','spend','beasts','packs','lastDrop','firstSkill','gate','gear','field','sanctum'];
 const hunterKeys=['x','z','face','hp','food','bread','ki','sp','skillCD','cd','ward','wardCD','counter'];
 function validSave(r){
 const num=Number.isFinite,validFoe=(b,i)=>b&&b.i===i&&num(b.hp)&&b.hp>=0&&b.hp<=b.max&&num(b.x)&&num(b.z)&&Array.isArray(b.history)&&(!b.move||moveData[b.move]);
@@ -28,7 +28,7 @@ if(!validSave(saved))return false;
 const r=JSON.parse(JSON.stringify(saved));
 for(const k of islandKeys)if(k in r)S[k]=r[k];
 for(const k of hunterKeys)pl[k]=r.p[k];
-Gear.restore(S,r.gear);
+Gear.restore(S,r.gear);Expedition.restore(S,r.field);
 pl.x=clampX(pl.x);pl.z=clampZ(pl.z);pl.ki=cap(pl.ki,0,maxKi(S));pl.inv=1;
 saveAt=S.elapsed+10;
 return true
@@ -41,9 +41,12 @@ if(!resume&&hasSave&&wall>confirmRestart){confirmRestart=wall+3;return}
 confirmRestart=-1;init();const resumed=resume&&restore(),won=resumed&&saved.won;
 snapCam();try{IsleAudio.start()}catch{mute=true}ctrl.begin();
 if(resumed){
+const migrate=saved.field?.v!==1;
 if(won){S.mode='victory';S.ending=true}
-else if(!saved.gear&&S.gear.bag.length){ctrl.notify('已补发 '+S.gear.bag.length+' 件装备　·　按 G 查看',3.2);persist()}
-else ctrl.notify('继续狩猎　·　'+(S.cave?'水镜洞庭':zoneNames[S.area]),1.65)
+else if(!saved.gear&&S.gear.bag.length){ctrl.notify('已补发 '+S.gear.bag.length+' 件装备　·　按 G 查看',3.2)}
+else if(migrate)ctrl.notify('猎人营地已开放　·　按 C 查看委托与补给',3);
+else ctrl.notify('继续狩猎　·　'+(S.sanctum?'潮下遗址':S.cave?'水镜洞庭':zoneNames[S.area]),1.65)
+if(migrate||!saved.gear)persist()
 }else persist();
 prior=0
 }
@@ -62,6 +65,7 @@ exportEnd=wall+4
 function input(k){
 if(k==='KeyB'){mute=!mute;return}
 if(S.mode==='title'&&k==='KeyP'){Intro.begin(true);return}
+if(S.mode==='camp'){Council.key(k);return}
 if(S.mode==='gear'){Locker.key(k);return}
 if(S.mode==='title'&&k==='KeyO'){saveGameFile();return}
 if(S.mode==='help'&&k==='Home'){persist();reelStop();return}
@@ -94,7 +98,7 @@ return
 }
 const before=S.mode;ctrl.press(k,keys);
 if(before==='down'&&S.mode==='live'||before==='victory'&&S.mode==='live')persist();
-if(S.mode!==before){keys.clear();transient.clear();handles=[];forgeOpen=false;noui=false;if(S.mode==='gear')Locker.open()}
+if(S.mode!==before){keys.clear();transient.clear();handles=[];forgeOpen=false;noui=false;if(S.mode==='gear')Locker.open();if(S.mode==='camp')Council.open()}
 }
 function clickSkill(k){if(S.mode!=='live')return;keys.add(k);input(k);transient.set(k,k==='KeyK'?.94:.13)}
 addEventListener('keydown',e=>{
@@ -138,7 +142,7 @@ const count=Math.ceil(dt*90);
 for(let j=0;j<count;j++)ctrl.step(dt/count,keys);
 const combat=S.mode==='live'&&ctrl.foes().some(b=>b.hp>0&&b.angry&&abs(b.x-pl.x)<1030);
 if(!theatre&&S.mode==='live'&&!combat&&pl.state==='idle'&&S.elapsed>=saveAt)persist();
-IsleAudio.update(S.area,combat,mute,['help','map','forge','mirror','talent','gear'].includes(S.mode));
+IsleAudio.update(S.area,combat,mute,['help','map','forge','mirror','talent','gear','camp'].includes(S.mode));
 if(!skipDraw)scene(dt)
 }
 
@@ -259,6 +263,7 @@ if(Intro.active())Intro.frame(t);else if(theatre)project(dt);else advance(dt);re
 }
 Intro.auto();
 requestAnimationFrame(cycle);
+
 
 
 

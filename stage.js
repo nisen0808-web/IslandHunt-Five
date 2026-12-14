@@ -13,7 +13,7 @@ items:[[17,739,344,1064],[360,748,723,1062],[731,849,1077,1059],[35,1128,313,142
 };
 const groundY=z=>(S?.cave?724:S?.area===0?704:713)+.50*z,dp=z=>1+z*.00117;
 const atlas={},zoneArt=['coast','woods','frost','shrine','nest'];
-const zoneShift=[56,32,0,0,0,0],zoneFloor=[620,625,626,625,632,640],zoneHeight=[929,929,792,792,929,929];
+const zoneShift=[56,32,0,0,0,0,0],zoneFloor=[620,625,626,625,632,640,640],zoneHeight=[929,929,792,792,929,929,929];
 function mini(w,h){const a=document.createElement('canvas');a.width=w;a.height=h;return a}
 // Each biome has a separate, stationary choice of horizon and movable ground texture.
 function installFiveArt(){
@@ -147,7 +147,7 @@ camY=mix(camY,(pl.z*.29-pl.air*.14),1-Math.exp(-dt*4));
 shake=Math.max(0,shake-58*dt);zoomFX=mix(zoomFX,0,1-Math.exp(-7*dt));
 }
 function background(){
-let t=S.world,n=S.area,slot=S.cave?5:n,img=S.cave?tex.cave:tex[zoneArt[n]];
+let t=S.world,n=S.area,slot=S.sanctum?6:S.cave?5:n,img=S.sanctum?tex.ruins:S.cave?tex.cave:tex[zoneArt[n]];
 const h=zoneHeight[slot],w=Math.max(1660,img.width/img.height*h);
 const x=cap((VW-w)*.5-(camX-EDGE*.5)*(slot===2||slot===3?.48:.302),VW-w+19,-19),y=Math.min(-1,-12-camY*.18);
 c.drawImage(img,x,y-zoneShift[slot],w,h);
@@ -209,7 +209,7 @@ poly([[ax,-40],[ax+24,-40],[ax-180,700],[ax-478,700]],shade(0,0,0,705,[[0,'#fff5
   c.restore()
 }else{glow(x+w*.364,182,346,'#ff5723',.19+.035*sin(t));fill(0,477,1600,423,shade(0,477,0,900,[[0,'#ad413100'],[1,'#ee330e25']]))}
 }
-drawFloor(img,S.cave?5:n)
+drawFloor(img,slot)
 }
 function dust(front){
 const n=S.cave?0:S.area,t=S.world;
@@ -390,7 +390,7 @@ const plate=mini(span,H),g=plate.getContext('2d');
 const sy=(horizon+12+zoneShift[n])/zoneHeight[n]*img.height;
 
 g.drawImage(img,0,sy,img.width,img.height-sy,0,0,span,H);
-const rand=randGen(2345+n*173),palette=[['#fcdb91','#cc8647','#ae6444','#ffebc0'],['#6d9b63','#142d2d','#9cac63','#c2b373'],['#dff8ff','#86accf','#66cfe4','#ffffff'],['#493c6e','#c78ac2','#423e56','#e698c7'],['#311e2c','#88454a','#da7556','#160d1e'],['#53959b','#163152','#79c7ce','#b9e6ea']][n];
+const rand=randGen(2345+n*173),palette=[['#fcdb91','#cc8647','#ae6444','#ffebc0'],['#6d9b63','#142d2d','#9cac63','#c2b373'],['#dff8ff','#86accf','#66cfe4','#ffffff'],['#493c6e','#c78ac2','#423e56','#e698c7'],['#311e2c','#88454a','#da7556','#160d1e'],['#53959b','#163152','#79c7ce','#b9e6ea'],['#e6cba6','#b19884','#e2d8c6','#fff2d1']][n];
 for(let j=0;j<1020;j++){
 const x=rand()*span,y=rand()*H,r=.5+rand()**3*(n===1?10:n===2?11:5),a=rand()-.5;
 g.globalAlpha=.13+rand()*.39;g.fillStyle=palette[j%4];g.beginPath();g.ellipse(x,y,r,r*(n===5||n===2?.06:.25+rand()*.27),n===5||n===2?0:a,0,2*P);g.fill()
@@ -552,6 +552,7 @@ glow(w,h,50+u*55,'#ff4b19',.54);poly([[w-95,h],[w,h+23],[w+83,h-3],[w,h-13]],j%3
 }
 }
 function scene(dt){
+if(S.mode==='camp'){c.setTransform(1.2,0,0,1.2,0,0);handles=[];Council.draw();return}
 if(S.mode==='live'||S.mode==='title')camera(dt);c.setTransform(1.2,0,0,1.2,0,0);c.save();fill(0,0,1600,900,'#06142a');
 const z=camZ+zoomFX;
 c.translate(800+shake*sin(wall*338.51),555+shake*sin(wall*283.3));c.scale(z,z);c.translate(-800,-555);
@@ -572,6 +573,7 @@ for(const b of ctrl.foes()){
  if(abs(b.x-camX)<1140)draw.push({z:b.z,fn:()=>boss(b)})
 }
 for(const o of ctrl.objects())if(abs(o.x-camX)<1080){
+if(o.id>=8){draw.push({z:o.z-.1,fn:()=>Harbor.landmark(o)});continue}
 if(!o.done&&o.id<6)propBase(o);
 if(!o.done||o.id===1||o.id===2||o.id===4)draw.push({z:o.z-.1,fn:()=>prop(o)})
 }
@@ -582,7 +584,7 @@ cel('hunter',S.echo>.22?12:5,x,y,.822*dp(S.echoZ),S.echoDir,.42,.78);glow(x,y-13
 }
 for(let a of ghosts)cel('hunter',a.i,a.x,a.y,.822,a.k,.68,.42*(1-a.age/.25));
 draw.sort((a,b)=>a.z-b.z);for(let a of draw)a.fn();
-drawGather();shotsDraw();runeFX();Sakuga.draw(c);novaWorld(true);
+Bonds.draw();drawGather();shotsDraw();runeFX();Sakuga.draw(c);novaWorld(true);
 if(S.mode==='live'&&!noui)floatUI();
 c.restore();dust(true);
 let v=c.createRadialGradient(813,443,330,813,443,969);v.addColorStop(0,'#06142b00');v.addColorStop(1,'#03101f53');fill(0,0,1600,900,v);
@@ -593,4 +595,5 @@ if(!noui||S.mode!=='live')hud();
 if(S.cut>0)novaIntro();
 if(S.transition>.18)fill(0,0,VW,VH,'rgba(5,10,17,'+cap((S.transition-.18)*1.68)+')')
 }
+
 

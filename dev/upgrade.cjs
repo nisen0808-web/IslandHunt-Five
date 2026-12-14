@@ -23,7 +23,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:
   const shot=n=>page.screenshot({path:'dev/'+n+'.jpg',quality:94});
   await page.goto(file(f));await page.waitForFunction(()=>window.ready);const old=await read();
   console.log('Original save',old.kills,old.minorKills,old.area,old.gear);
-  assert.equal(old.kills,4);assert.equal(old.gear,undefined);
+  assert.equal(old.kills,4);assert.equal(old.field,undefined);if(old.gear)assert.equal(old.gear.bag.length,16);
   await page.addInitScript(()=>{
    window.started=[];let real=AudioBufferSourceNode.prototype.start;
    AudioBufferSourceNode.prototype.start=function(...args){if(this.buffer?.duration>17)window.started.push([this.buffer.duration,args[1],this.context.state]);return real.apply(this,args)};
@@ -37,7 +37,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:
   assert.equal(audio.length,2);assert.equal(audio[0][2],'running');assert(audio[1][1]>audio[0][1]);
   await key('Escape');assert.deepEqual(await read(),old);assert.equal(await readOP(),'1');
   await key('p');await page.waitForTimeout(250);await key('Enter');assert.deepEqual(await read(),old);
-  await key('Enter');let m=await read();assert.equal(m.gear.bag.length,16);
+  await key('Enter');let m=await read();assert.equal(m.gear.bag.length,16);assert.equal(m.field.shards,32);assert.equal(m.field.coins,24+4*(12+14+16+18)+55+65+75+85);
   for(const k of ['kills','area','day','minorKills','config','learned','talents','points','score'])assert.deepEqual(m[k],old[k],k);
   await key("g");await shot("upgrade");
   for(let i=1;i<=4;i++){await key(String(i));await key('Enter')}
@@ -53,5 +53,6 @@ const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:
   console.log('click passed');assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })()
+
 
 

@@ -5,7 +5,7 @@ const read=file=>fs.readFileSync(file,'utf8');
 const main=read('main.js'),end=main.indexOf('try{saved=JSON.parse(localStorage.getItem');
 assert(end>0,'Check save codec boundary in main.js');
 const context=vm.createContext({assert,console});
-vm.runInContext([read('game.js'),read('locker.js'),'let S,pl,ctrl,wall=1,handles=[];const IsleAudio={play(){}};',
+vm.runInContext([read('tide-field.js'),read('bonds.js'),read('expedition.js'),read('game.js'),read('locker.js'),'let S,pl,ctrl,wall=1,handles=[];const IsleAudio={play(){}};',
  main.slice(0,end),'('+tests.toString()+')()'].join('\n'),context);
 function tests(){
  const eq=assert.equal,deep=assert.deepEqual,approx=(a,b)=>assert(Math.abs(a-b)<1e-6,a+' != '+b);
@@ -201,4 +201,5 @@ function tests(){
  const hp=burn.b.hp;run(burn.g,70);eq(hp-burn.b.hp,10);
  console.log('5 two-piece and 5 four-piece effects verified')
 }
+
 

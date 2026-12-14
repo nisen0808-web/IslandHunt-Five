@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const ctx=vm.createContext({console,assert});
-vm.runInContext(fs.readFileSync('game.js','utf8')+'\n('+coverage.toString()+')()',ctx);
+vm.runInContext(['tide-field.js','bonds.js','expedition.js','game.js'].map(p=>fs.readFileSync(p,'utf8')).join('\n')+'\n('+coverage.toString()+')()',ctx);
 function coverage(){
  const step=(g,frames=1)=>{for(let i=0;i<frames;i++)g.step(1/120,new Set())};
  const make=(idx=0,rank=0)=>{
@@ -49,3 +49,4 @@ function coverage(){
  c.press('Space');assert.equal(a.s.dodges,0);
  console.log('no perfect dodge reward from a rooted enemy');
 }
+

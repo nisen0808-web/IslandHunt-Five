@@ -101,7 +101,7 @@ return [
 }
 function game(sink=()=>{}){
 const reflection={...enemy(1,1),hp:0,state:'dead',deadTime:4};
-let s={gear:Gear.empty(),drop:null,cave:false,mirror:false,spring:false,echo:0,echoX:0,echoZ:0,echoDir:1,gate:[{id:7,x:2100,z:-45,done:false}],mode:'title',area:0,day:1,elapsed:0,world:0,freeze:0,slow:0,cut:0,transition:0,ending:false,
+let s={field:Expedition.init(),sanctum:false,gear:Gear.empty(),drop:null,cave:false,mirror:false,spring:false,echo:0,echoX:0,echoZ:0,echoDir:1,gate:[{id:7,x:2100,z:-45,done:false}],mode:'title',area:0,day:1,elapsed:0,world:0,freeze:0,slow:0,cut:0,transition:0,ending:false,
 p:{x:550,z:2,ward:0,wardCD:0,face:1,hp:HEROHP,ki:78,sp:22,bread:1,food:88,air:0,vy:0,run:0,speed:0,state:'idle',stateTime:0,
 stun:0,inv:0,cd:0,skillCD:0,combo:0,chain:0,series:0,hit:0,dx:0,dz:0,step:0,counter:0,perfect:0,recover:0,hold:0,flash:0,pending:'',window:0},
 beasts:zoneNames.map((_,i)=>enemy(i,1)),packs:zoneNames.map((_,i)=>newPack(i,1)),items:resources(1),config:{form:1,trait:5,vow:0},learned:[false,false,false,false,false,true],talents:[0,0,0,0,0,0],points:2,minorKills:0,fin:null,kills:0,comboBest:0,dodges:0,score:0,rest:0,hint:'',notice:0,log:[],tab:0,map:false,flash:0,aim:null,streak:0,mod:0,showPanel:0,spend:0,first:1,firstSkill:true,causes:'',hard:0,lastDrop:0,away:0};
@@ -151,7 +151,7 @@ function equip(id,slot=id%4){
  p.ki=Math.min(p.ki,maxKi(s));
  audio(id===-1?'click':'learn');emit('save');return true
 }
-function begin(){s.mode='live';s.first=1;s.showPanel=0;audio('click');notify('走近背包按 E 取护手　·　G 装备　·　U 天赋',3.35)}
+function begin(){s.mode='live';s.first=1;s.showPanel=0;audio('click');notify('C 联络营地　·　走近背包按 E 取护手　·　G 装备',3.35)}
 function close(){s.mode='live';s.notice=0;emit('release');audio('click')}
 function award(){
  if(s.points+s.talents.reduce((a,b)=>a+b,0)<12){s.points++;return true}
@@ -167,6 +167,7 @@ notify('猎获「'+natures[i]+'」兽印'+(got?'　　干粮 +1':'　　干粮�
 function fall(b){
 b.hp=0;b.state='dead';b.timer=0;b.deadTime=0;b.scorch=0;
 b.angry=false;
+Expedition.drop(s,b);
 if(Gear.set(s,1)){p.hp=Math.min(HEROHP,p.hp+12);effect(p,'heal','#b8ff8c',.6)}
 if(b.minor){
  const taken=s.packs[s.area].filter(v=>v.hp===0).length;
@@ -198,7 +199,9 @@ if(Gear.set(s,0,4)&&kind==='J'&&p.combo===2){
 if(Gear.set(s,4,4)&&kind==='K'&&p.hold>=.94){b.scorch=5.05;b.poison=.36;fx('burst',b.x,b.z,96,dir,'#ff774a',1.05)}
 const armored=b.i===4&&!crit&&b.face*(p.x-b.x)>=0;
 if(armored&&kind!=='echo'&&kind!=='Q')scale*=kind==='K'?.65:.31;
+const bonus=Bonds.strike(s,b,kind,dir);scale*=bonus.scale;breakDM*=bonus.poise;
 const dmg=Math.max(1,Math.round(base*scale));b.hp-=dmg;b.flash=.116;b.angry=true;
+if(kind!=='ally'){
 s.streak++;s.comboBest=Math.max(s.comboBest,s.streak);p.chain=1.66;
 p.ki=cap(p.ki+(kind==='J'?(Gear.set(s,0)?14:10):kind==='K'?5:0),0,maxKi(s));
 gainSP(kind==='Q'?0:kind==='J'?7:12);
@@ -207,6 +210,7 @@ b.history.push(kind);if(b.history.length>=5&&b.guard<=0&&b.state!=='break'){
 b.guard=2.88;b.history=[];num('坚　·　改用蓄力',b.x,b.z,294,'#fed8ae');audio('parry')
 }
 }else if(kind!=='echo'){b.history=[];b.guard=0}
+}
 if(b.state!=='break'){
 b.shield-=breakDM*(1+(Gear.set(s,2)?.2:0)+(Gear.has(s,8)?.2:0))*(b.guard>0?.11:1);
 if(b.shield<=0){
@@ -214,7 +218,7 @@ b.state='break';b.timer=b.i===4?1.72:2.35;b.weak=b.timer;b.guard=0;b.root=0;b.ma
 audio('smash');s.slow=.24;effect(b,'crack',color[5],1.3,4);num('破 防',b.x,b.z,290,color[5],true)
 }
 }
-if(b.state!=='attack'&&kind!=='Q')b.vx+=dir*(heavy?204:65);
+if(b.state!=='attack'&&kind!=='Q'&&kind!=='ally')b.vx+=dir*(heavy?204:65);
 const hx=b.x-dir*(d.r*.69);
 fx(heavy?'burst':'hit',hx,b.z,115,dir,kind==='L'?color[s.config.trait]:color[5],kind==='Q'?1.68:heavy?.86:.64);
 num(dmg,hx,b.z,198+(s.streak%3)*24,crit?'#fff06b':heavy?'#ffd994':'#ffffff',crit||heavy);
@@ -348,13 +352,29 @@ if(p.stun>0||s.spend>0){notify('喘口气再吃',.64);return}
 p.bread--;s.spend=4;p.hp=cap(p.hp+(Gear.has(s,7)?72:49),0,HEROHP);p.food=cap(p.food+40,0,100);audio('heal');effect(p,'heal','#abff97',1);
 notify('吃下干粮　恢复生命与饱食度',1.33)
 }
-const objects=()=>s.cave?s.gate:s.items[s.area];
+const objects=()=>s.sanctum?Expedition.objects(s):s.cave?s.gate:s.items[s.area].concat(Expedition.objects(s));
+function camp(id){
+ if(s.mode!=='camp')return {ok:false,message:'请先打开营地'};
+ const out=Expedition.apply(s,id);
+ if(out.ok){audio('learn');emit('save')}
+ return out
+}
+function enterCamp(){
+ if(s.mode!=='live'||s.cut>0||s.showPanel>0||p.stun>0||p.air>0||p.state!=='idle'){notify('等动作结束再联络营地',1);return}
+ s.mode='camp';emit('release');audio('click')
+}
+function sanctuary(enter){
+ if(enter)renew();
+ Bonds.reset(s);s.sanctum=enter;s.cave=enter;s.area=0;s.rune=null;s.streak=s.echo=0;
+ Object.assign(p,{x:enter?510:1350,z:0,face:1,air:0,vy:0,pending:'',state:'idle',inv:1,hold:0});
+ s.transition=.65;emit('change');emit('save');notify(enter?'潮下遗址　·　循金光唤醒三座石灯':'回到了遇难海岸',2.6)
+}
 function available(){
 if(p.air>0||p.stun>0||s.mode!=='live'||s.showPanel>0||s.cut>0||p.state==='ultimate')return;
 let pick,closest=1;
 for(const o of objects()){
 if(o.done||o.id===7&&(s.spring||s.mirror))continue;
-const dx=(p.x-o.x)/[139,125,126,116,119,166,114,147][o.id],dz=(p.z-o.z)/[86,81,79,80,80,94,75,94][o.id];
+const dx=(p.x-o.x)/[139,125,126,116,119,166,114,147,141,154,142,146][o.id],dz=(p.z-o.z)/[86,81,79,80,80,94,75,94,92,92,92,98][o.id];
 const d=dx*dx+dz*dz;
 if(d<=closest){closest=d;pick=o}
 }
@@ -364,6 +384,10 @@ function interact(){
 if(p.air>0){notify('落地后再互动',.83);return}
 let o=available();if(!o){notify('走近物品，按 E 拾取或使用',1.08);return}
 switch(o.id){
+case 8:enterCamp();return;
+case 9:sanctuary(true);return;
+case 10:{const out=Expedition.light(s,o.key);notify(out.message,2.5);if(out.ok){audio('learn');effect(p,'heal','#f7cc6a');emit('save')}return}
+case 11:sanctuary(false);return;
 case 6:changePath(true,s.area);return;
 case 7:if(s.mirror||s.spring){notify('水镜已经沉寂　·　两侧可离开');return} s.mode='mirror';emit('release');audio('learn');return;
 case 5:
@@ -399,12 +423,14 @@ else{s.spring=true;p.hp=HEROHP;p.food=100;p.sp=100;p.ki=maxKi(s);notify('饮下�
 s.mode='live';effect(p,'heal','#91fffa',1.56);audio('learn');emit('release');emit('save')
 }
 function changePath(inside,bank){
+Bonds.reset(s);
 if(inside)renew();s.rune=null;
 s.cave=inside;s.area=bank;s.echo=0;s.streak=0;
 Object.assign(p,{x:inside?(bank?3640:565):(bank?777:2140),z:inside?0:-57,face:bank?-1:1,air:0,vy:0,pending:'',state:'idle',inv:.76,hold:0});
 s.transition=.68;emit('change');emit('save');notify(inside?'水镜洞庭　·　走近铜镜，按 E 触碰':zoneNames[bank],2.7)
 }
 function travel(dir){
+Bonds.reset(s);if(s.sanctum){sanctuary(false);return}
 if(s.cave){changePath(false,dir>0?1:0);return}
 const retreat=foes().some(b=>b.hp>0&&b.hp<b.max);s.echo=0;s.rune=null;
 renew();s.area=(s.area+dir+5)%5;p.x=dir>0?98:EDGE-98;p.inv=.6;p.face=dir;p.state='idle';p.pending='';p.dx=p.dz=p.vy=p.air=0;
@@ -414,16 +440,17 @@ emit('save')
 function press(k,keys=new Set()){
 if(s.mode==='title'){if(k==='Enter'||k==='Space')begin();return}
 if(s.mode==='victory'&&k==='Enter'){
-s.drop=null;s.day++;s.mirror=s.spring=s.cave=false;s.echo=p.sp=0;s.ending=false;s.beasts=zoneNames.map((_,i)=>enemy(i,s.day));s.packs=zoneNames.map((_,i)=>newPack(i,s.day));s.kills=0;s.minorKills=0;s.log=[];s.rune=null;p.ward=p.wardCD=0;s.items=resources(s.day);
+Bonds.reset(s);s.sanctum=false;s.drop=null;s.day++;s.mirror=s.spring=s.cave=false;s.echo=p.sp=0;s.ending=false;s.beasts=zoneNames.map((_,i)=>enemy(i,s.day));s.packs=zoneNames.map((_,i)=>newPack(i,s.day));s.kills=0;s.minorKills=0;s.log=[];s.rune=null;p.ward=p.wardCD=0;s.items=resources(s.day);
 s.area=0;Object.assign(p,{state:'idle',stateTime:0,air:0,vy:0,stun:0,cd:0,skillCD:0,pending:'',hold:0,inv:0,dx:0,dz:0,flash:0,counter:0,chain:0});
 s.spend=s.streak=s.showPanel=0;
 p.hp=HEROHP;p.food=100;p.ki=maxKi(s);p.bread=Math.max(1,p.bread);p.x=550;p.z=0;p.face=1;close();emit('change');notify('新一轮狩猎　·　魔兽更强了',2.7);return
 }
 if(s.mode==='down'&&k==='Enter'){
-s.drop=null;s.cave=false;s.echo=0;Object.assign(p,{sp:0,hp:HEROHP,ki:Math.min(maxKi(s),86),food:72,inv:1.1,bread:Math.max(p.bread,1),x:355,z:0,face:1,state:'idle',stun:0,pending:'',hold:0,air:0,vy:0,cd:0,skillCD:0,perfect:0,flash:0});
+Bonds.reset(s);s.sanctum=false;s.drop=null;s.cave=false;s.echo=0;Object.assign(p,{sp:0,hp:HEROHP,ki:Math.min(maxKi(s),86),food:72,inv:1.1,bread:Math.max(p.bread,1),x:355,z:0,face:1,state:'idle',stun:0,pending:'',hold:0,air:0,vy:0,cd:0,skillCD:0,perfect:0,flash:0});
 renew();p.ward=p.wardCD=0;s.rune=null;s.spend=0;s.transition=.69;s.freeze=s.cut=s.slow=0;s.streak=0;
 close();emit('change');notify('重新挑战　·　保留已领悟的念能力',2.1);return
 }
+if(s.mode==='camp'){if(k==='Escape'||k==='KeyC')close();return}
 if(s.mode==='gear'){if(k==='Escape'||k==='KeyG')close();return}
 if(s.mode==='help'&&k==='KeyG'&&!s.cut&&p.state!=='ultimate'){s.mode='gear';emit('release');return}
 if(['help','forge','map','talent'].includes(s.mode)){
@@ -433,6 +460,7 @@ else if(k==='KeyM')s.mode='map';else if(k==='KeyN')s.mode='forge';return
 }
 if(s.mode!=='live')return;
 if(s.cut>0||p.state==='ultimate'){if(k==='Escape'){s.mode='help';emit('release')}return}
+if(k==='KeyC'){enterCamp();return}
 if(k==='KeyG'){s.mode='gear';emit('release');return}
 if(s.showPanel>0&&k!=='Escape')return;
 if(k==='Escape'||k==='KeyM'||k==='KeyN'){s.mode=k==='KeyM'?'map':k==='KeyN'?'forge':'help';s.showPanel=0;emit('release');return}
@@ -509,7 +537,7 @@ if(p.ward>0){
  p.hp=Math.min(HEROHP,p.hp+18);p.ki=Math.min(maxKi(s),p.ki+24);effect(p,'heal','#baff8d',1)
 }audio('parry');effect(p,'parry','#93fffa',1.24);num('护体 · 格挡',p.x,p.z,218,'#affffa',true);return
 }
-const a=moveData[b.move],d=defs[b.i],dmg=Math.round(d.dmg*(Gear.has(s,1)?.92:Gear.has(s,5)?.88:Gear.has(s,17)&&p.hp<HEROHP*.5?.77:1)*(1-.1*s.talents[2])*a[6]*(b.phase2?1.12:1)*(1+(s.day-1)*.08));
+const a=moveData[b.move],d=defs[b.i],dmg=Math.round(Bonds.guard(s)*d.dmg*(Gear.has(s,1)?.92:Gear.has(s,5)?.88:Gear.has(s,17)&&p.hp<HEROHP*.5?.77:1)*(1-.1*s.talents[2])*a[6]*(b.phase2?1.12:1)*(1+(s.day-1)*.08));
 p.hp=Math.max(0,p.hp-dmg);p.face=sgn(b.x-p.x);p.stun=.259;p.flash=.21;p.inv=.48;
 p.state='hurt';p.hold=0;p.chain=0;s.streak=0;
 if(b.i===1)p.ki=Math.max(0,p.ki-13);
@@ -587,6 +615,7 @@ if(s.freeze>0){s.freeze=Math.max(0,s.freeze-dt);return}
 s.slow=Math.max(0,s.slow-dt);if(s.slow)dt*=.46;
 s.world+=dt;s.elapsed+=dt;
 if(s.drop&&(s.drop.t-=dt)<=0)s.drop=null;
+if(s.pay&&(s.pay.t-=dt)<=0)s.pay=null;
 for(const k of ['transition','flash','notice','spend'])s[k]=Math.max(0,s[k]-dt);
 if(s.showPanel>0&&p.state!=='ultimate'&&(s.showPanel-=dt)<=0){s.showPanel=0;s.mode='forge';s.firstSkill=false;emit('release');audio('learn');return}
 if(!s.showPanel){
@@ -601,6 +630,7 @@ if(abs(monster().x-s.echoX)<defs[monster().i].r+164&&abs(monster().z-s.echoZ)<93
 action(dt,keys);
 if(s.mode==='live'&&!s.cut){
  const local=foes();
+ Bonds.step(s,dt,local,scoreHit);
  for(let b of local){
   if(s.mode!=='live')break;
   if((s.showPanel>0||p.state==='ultimate')&&b.hp>0){b.flash=Math.max(0,b.flash-dt);continue}
@@ -615,8 +645,9 @@ if(s.mode==='live'&&!s.cut){
 }
 emit('step',dt)
 }
-return {s,begin,step,press,equip,wearSet,seen,upgrade,refund,foes,monster,available,objects,danger,notify,close,alive,bargain}
+return {s,begin,step,press,camp,equip,wearSet,seen,upgrade,refund,foes,monster,available,objects,danger,notify,close,alive,bargain}
 }
+
 
 
 

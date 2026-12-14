@@ -1,5 +1,5 @@
 const hei='"Microsoft YaHei","PingFang SC",sans-serif',kai='"KaiTi","STKaiti","SimSun",serif',numface='"Bahnschrift","Arial",sans-serif';
-const names=['休息 · 消耗一份干粮','摘取野果','食用蓝菇','打开物资袋','吸收念晶','启动木筏','进入水镜洞庭','触摸水镜'];
+const names=['休息 · 消耗一份干粮','摘取野果','食用蓝菇','打开物资袋','吸收念晶','启动木筏','进入水镜洞庭','触摸水镜','联络营地','进入潮下遗址','点亮石灯','返回海岸'];
 let mouseX=-1,mouseY=-1,forgeDraft=null,forgeOpen=false,selected=0,talentIndex=0;
 function font(s,x,y,h,col=ivory,align='left',weight=700,f=hei,shadow=1,lean=0){
 c.save();c.font=weight+' '+h+'px '+f;c.textAlign=align;c.textBaseline='middle';c.translate(x,y);c.transform(1,0,-lean,1,0,0);
@@ -70,6 +70,7 @@ c.restore()
 }
 function huntCount(){return S.beasts.filter(b=>b.hp<=0).length}
 function huntGoal(){
+if(S.sanctum)return '潮下遗址　·　'+(S.field.flags.pearl?'潮珠已入手':'循金光点灯');
 if(S.cave)return '沿洞庭向左回海岸，向右进森林';
 if(huntCount()===5)return '回到海岸西侧，在木筏旁按 E 离岛';
 if(S.beasts[S.area].hp<=0)return '本区已猎获　·　按 M 查看其余猎区';
@@ -133,7 +134,7 @@ const x=748+i*26; spark(x,92,14,'#071321d0');spark(x,92,11,s.beasts[i].hp<=0?col
 if(s.beasts[i].hp>0)spark(x,92,8,'#142336')
 }
 }
-font('第 '+s.day+' 猎季　 /　'+(s.cave?'水镜洞庭':'0'+(n+1)+'   '+zoneNames[n])+'　 /　兽印 '+huntCount()+'⁄5',1558,51,20,ivory,'right',700);
+font('第 '+s.day+' 猎季　 /　'+(s.sanctum?'潮下遗址':s.cave?'水镜洞庭':'0'+(n+1)+'   '+zoneNames[n])+'　 /　兽印 '+huntCount()+'⁄5',1558,51,20,ivory,'right',700);
 let X=1561;
 const pending=s.points>0&&s.talents.some(v=>v<2);
 for(const [title,key,w,co] of [['Esc 手册','Escape',91],['M 地图','KeyM',80],['N 念能力','KeyN',97],['U 天赋'+(pending?' +'+s.points:''),'KeyU',pending?106:84,pending?gld:ivory],['G 装备'+(s.gear.fresh.length?' ◆':''),'KeyG',s.gear.fresh.length?101:83,s.gear.fresh.length?aqua:ivory]]){
@@ -157,7 +158,7 @@ slash(800-w*.5,718,w,43,'#071423d9');font(s.hint,800,741,19,ivory,'center',600);
 }else if(s.elapsed<13){
 font('WASD 移动　·　J 连击　·　按住 K 破防',775,828,18,ivory,'center',700)
 }
-attackTray()
+attackTray();Bonds.hud();Harbor.hud()
 }
 function floatUI(){
 const s=S,p=pl,b=ctrl.monster(),y=groundY(p.z)-p.air;
@@ -193,10 +194,10 @@ fill(x-w/2+3,tY+h+1,f*(w-6),3,gld)
 }
 if(p.state==='charge'){bar(p.x-61,y-261,126,13,p.hold,gld);if(p.hold>.96)font('满蓄',p.x,y-280,18,gld,'center')}
 let o=ctrl.available();
-if(o){let x=cap(o.x,camX-457,camX+457),Y=groundY(o.z)-[190,185,148,128,171,311,143,214][o.id];
+if(o){let x=cap(o.x,camX-457,camX+457),Y=groundY(o.z)-[190,185,148,128,171,311,143,214,205,283,222,260][o.id];
 const close=abs(p.x-o.x)<126;
 if(close)Y=Math.min(y-285,Y);
-const name=names[o.id],w=name.length*18+77;
+const name=o.id===10&&S.field.flags['lamp'+o.key]?'石灯已明':names[o.id],w=name.length*18+77;
 if((b.state==='tell'||b.state==='attack')&&abs(b.x-x)<200)x+=sgn(x-b.x)*182;
 for(let i=0;i<4&&spots.some(q=>abs(x-q.x)<(w+q.w)*.5+12&&abs(Y-q.y)<58);i++)Y-=60;
 x=cap(x,camX-540+w/2,camX+540-w/2);
@@ -211,7 +212,7 @@ const anchorX=(x-camX)*(camZ+zoomFX)+800,anchorY=(Y-camY-555)*(camZ+zoomFX)+555;
 handles.push({x:anchorX-w*.53,y:anchorY-26,w:w*1.06,h:52,fn:()=>input('KeyE')})
 }
 if(!o&&p.x<430)font('‹   '+(S.cave?zoneNames[0]:zoneNames[(S.area+4)%5]),camX-420,585,22,ivory,'center');
-if(!o&&p.x>EDGE-430)font((S.cave?zoneNames[1]:zoneNames[(S.area+1)%5])+'   ›',camX+420,585,22,ivory,'center');
+if(!o&&p.x>EDGE-430)font((S.sanctum?zoneNames[0]:S.cave?zoneNames[1]:zoneNames[(S.area+1)%5])+'   ›',camX+420,585,22,ivory,'center');
 for(let t of labels){
 const k=t.age/.91;c.save();c.globalAlpha=cap(1.8-1.9*k);let y1=t.y-75*(1-(1-k)**3);
 const size=(t.big?37:25)*(1+.19*Math.sin(Math.min(P,k*8)));
@@ -325,7 +326,7 @@ c.restore();c.strokeStyle=act?gld:'#fff7e355';c.lineWidth=act?3:1;c.strokeRect(x
 }
 button(1170,754,337,61,'返回狩猎','M  ›',ctrl.close);
 for(let i=0;i<3;i++){spark(103+i*233,744,11,[gld,aqua,coral][i]);font(['补给与设施','水镜洞口','首领位置'][i],123+i*233,744,18)}
-font(S.cave?'当前位置　水镜洞庭　／　向左回海岸，向右进森林。':'集齐五枚兽印，回到遇难海岸西侧的木筏旁按 E 离岛。',95,801,20)
+font(S.sanctum?'当前位置　潮下遗址　／　靠近金色石灯按 E，左右两端均可返回海岸。':S.cave?'当前位置　水镜洞庭　／　向左回海岸，向右进森林。':'集齐五枚兽印，回到遇难海岸西侧的木筏旁按 E 离岛。',95,801,20)
 }
 function help(){
 backdrop('猎人手册','集齐五枚兽印，回到海岸西侧，在木筏旁按 E 离岛。');
@@ -336,7 +337,7 @@ const rows=[
 ['空格  /  I','按移动方向闪避或用 I 跳起。红色预警变金时闪避可反击。'],
 ['N  /  L','用 N 搭配系别、兽印和制约，再按 L 发动技能。'],
 ['U  /  R','U 分配天赋。按 R 消耗 24 气护体，可抵挡一次攻击。'],
-['G　装备','小兽掉落护手、猎装和猎靴。首领掉落吊坠，同套穿满 2 件或 4 件有加成。'],
+['G  /  C','G 换装，C 联络营地接委托、交易和强化。学会共鸣后用 L 命中接 J 或 K。'],
 ['Q　必杀','连击和极限闪避积攒爆发。满 100 后，靠近敌人释放系别必杀。'],
 ['E  /  F','按 E 拾取、休息或进入洞庭。按 F 消耗干粮，恢复生命与饱食。'],
 ['M / B / H / V','地图、声音、隐藏界面、全屏。跨区和猎获时自动记录进度。']
@@ -389,6 +390,7 @@ if(S.mode==='map')map();
 if(S.mode==='help')help();
 if(['victory','down'].includes(S.mode))finish()
 }
+
 
 
 
